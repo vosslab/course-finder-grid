@@ -70,7 +70,8 @@ def evaluate_subject_changes(new_rows: list, old_rows: list, term_code: str,
 
 #============================================
 
-def download_and_parse_subject(term_code: str, subject: str, tmp_dir: str) -> str:
+def download_and_parse_subject(term_code: str, subject: str, tmp_dir: str,
+		crns: frozenset[str] | None = None) -> str:
 	"""
 	Download one subject's HTML and write its raw parsed table to a CSV.
 
@@ -83,6 +84,7 @@ def download_and_parse_subject(term_code: str, subject: str, tmp_dir: str) -> st
 		term_code: Banner term code.
 		subject: Subject code like BIOL.
 		tmp_dir: Temporary directory for the HTML and CSV working files.
+		crns: Selected CRNs, or None for every section in the subject.
 
 	Returns:
 		Path to the freshly written snapshot CSV.
@@ -93,7 +95,7 @@ def download_and_parse_subject(term_code: str, subject: str, tmp_dir: str) -> st
 
 	# The snapshot CSV is the unfiltered raw parse table, matching the prior
 	# grid script run with no filter flags.
-	unfiltered_spec = course_scheduling.course_filter.FilterSpec()
+	unfiltered_spec = course_scheduling.course_filter.FilterSpec(crns=crns)
 	logging.info("Parsing %s HTML to CSV", subject)
 	_courses, raw_rows, _lab_debug_rows = course_scheduling.banner_parser.load_and_parse_class_data_from_file(
 		html_path, unfiltered_spec
@@ -106,7 +108,8 @@ def download_and_parse_subject(term_code: str, subject: str, tmp_dir: str) -> st
 #============================================
 
 def check_for_changes(term_code: str, subjects: list, tmp_dir: str,
-		memory: dict, allow_partial_server_results: bool) -> tuple:
+		memory: dict, allow_partial_server_results: bool, *, cache_dir: str | None = None,
+		crns: frozenset[str] | None = None, seed_missing: bool = False) -> tuple:
 	"""
 	Download and parse each subject, compare against cache, detect full sections.
 
@@ -122,12 +125,15 @@ def check_for_changes(term_code: str, subjects: list, tmp_dir: str,
 		memory: Full-section memory mapping, mutated in place when seeding.
 		allow_partial_server_results: Continue past HTTP 5xx responses so a
 			report can use the subjects the Roosevelt server returned.
+		cache_dir: Snapshot directory for this report, or the shared legacy cache.
+		crns: Selected CRNs, or None for every section in each subject.
+		seed_missing: Seed a missing subject snapshot without reporting its
+			current sections as additions or full-course events.
 
 	Returns:
 		Tuple of (changed_subjects list, change_details dict keyed by subject,
 		all_changed_subjects list, unavailable_subjects list).
 	"""
-	course_scheduling.csv_cache.ensure_cache_dir()
 	changed_subjects = []
 	all_changed_subjects = []
 	unavailable_subjects = []
@@ -143,7 +149,7 @@ def check_for_changes(term_code: str, subjects: list, tmp_dir: str,
 	saw_real_crn = False
 	for subject in subjects:
 		try:
-			new_csv = download_and_parse_subject(term_code, subject, tmp_dir)
+			new_csv = download_and_parse_subject(term_code, subject, tmp_dir, crns)
 		except course_scheduling.banner_http.CourseServerResponseError as exc:
 			if not allow_partial_server_results or exc.status_code < 500:
 				raise
@@ -154,7 +160,9 @@ def check_for_changes(term_code: str, subjects: list, tmp_dir: str,
 			)
 			unavailable_subjects.append(subject)
 			continue
-		cached_csv = course_scheduling.csv_cache.cache_path(subject, term_code)
+		cached_csv = course_scheduling.csv_cache.cache_path(
+			subject, term_code, cache_dir=cache_dir
+		)
 		# Freshly parsed snapshot rows carry the "CRN" column.
 		new_rows = course_scheduling.csv_diff.load_csv_rows(new_csv)
 		for row in new_rows:
@@ -163,13 +171,21 @@ def check_for_changes(term_code: str, subjects: list, tmp_dir: str,
 			if row["CRN"] != row["Label"]:
 				saw_real_crn = True
 		old_rows = course_scheduling.csv_diff.load_csv_rows(cached_csv)
+		if crns:
+			old_rows = [row for row in old_rows if row["CRN"] in crns]
 		# Single seam shared with the unit tests: diff, seed-or-detect full
 		# sections, and decide whether the change is meaningful. Called for
 		# every subject so first-run seeding persists the term baseline even
 		# when a subject shows no byte-level change.
+		missing_snapshot = seed_missing and not os.path.isfile(cached_csv)
+		subject_first_run = first_run or missing_snapshot
 		details, has_real_changes = evaluate_subject_changes(
-			new_rows, old_rows, term_code, memory, first_run
+			new_rows, old_rows, term_code, memory, subject_first_run
 		)
+		# A newly configured report scope needs a baseline before it can describe
+		# changes. Seed its snapshot and full-course memory without an initial dump.
+		if missing_snapshot:
+			has_real_changes = False
 		if course_scheduling.csv_diff.compare_csv_files(new_csv, cached_csv):
 			logging.info("CHANGED: %s", subject)
 			all_changed_subjects.append(subject)

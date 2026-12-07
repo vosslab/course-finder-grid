@@ -10,6 +10,8 @@ private let maximumSubjectBytes = 512
 private let maximumBodyBytes = 1_000_000
 private let maximumAttachmentBytes: off_t = 50_000_000
 private let allowedRecipients = Set([
+	"kpoulsonellestad@roosevelt.edu",
+	"nbrounsuzian@roosevelt.edu",
 	"nvoss@roosevelt.edu",
 	"rseiser@roosevelt.edu",
 ])

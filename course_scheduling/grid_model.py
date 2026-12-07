@@ -168,7 +168,12 @@ def time_slot_to_row_number(time_obj: datetime.time | str) -> int:
 
 #============================================
 
-def find_available_column(filled_grid_status: dict, start_column: int, begin_row_number: int, end_row_number: int) -> int:
+def find_available_column(
+	filled_grid_status: dict,
+	start_column: int,
+	begin_row_number: int,
+	end_row_number: int,
+) -> int:
 	"""
 	Find the first available column in the grid within a given row range.
 

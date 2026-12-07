@@ -21,7 +21,10 @@ import course_scheduling.enrollment_parse
 
 #============================================
 
-def load_and_parse_class_data_from_file(input_file: str, filter_spec: course_scheduling.course_filter.FilterSpec) -> tuple[list, list, list]:
+def load_and_parse_class_data_from_file(
+	input_file: str,
+	filter_spec: course_scheduling.course_filter.FilterSpec,
+) -> tuple[list, list, list]:
 	"""
 	Load and parse class data from the provided HTML file.
 
@@ -39,7 +42,10 @@ def load_and_parse_class_data_from_file(input_file: str, filter_spec: course_sch
 		html_text = handle.read()
 
 	root = lxml.html.fromstring(html_text)
-	course_boxes = root.xpath("//div[contains(@class,'courseResultsBox') and .//div[contains(@class,'dataLabel') and normalize-space()='Class']]")
+	course_boxes = root.xpath(
+		"//div[contains(@class,'courseResultsBox') and "
+		".//div[contains(@class,'dataLabel') and normalize-space()='Class']]"
+	)
 
 	class_data = []
 	raw_rows = []
@@ -84,6 +90,10 @@ def load_and_parse_class_data_from_file(input_file: str, filter_spec: course_sch
 		crn_text = course_scheduling.html_tokens.extract_text(crn_element)
 		if not crn_text:
 			crn_text = label
+		# Section-selected reports keep all of their derived rows in scope.
+		# Excluded CRNs never reach raw tables, grids, or change snapshots.
+		if filter_spec.crns and crn_text not in filter_spec.crns:
+			continue
 
 		# Extract cross-listing info
 		crosslist_element = course_scheduling.html_tokens.find_data_value_element(course_box, "Cross-listed With")
@@ -98,7 +108,10 @@ def load_and_parse_class_data_from_file(input_file: str, filter_spec: course_sch
 			meetings = course_scheduling.html_tokens.parse_meeting_blocks(when_text)
 
 		campus = course_scheduling.html_tokens.infer_campus_from_text(when_text) if when_text else None
-		level = course_scheduling.course_label.infer_level_from_course_number(course_number) if course_number is not None else None
+		level = (
+			course_scheduling.course_label.infer_level_from_course_number(course_number)
+			if course_number is not None else None
+		)
 		course_text_for_filters = f"{class_text} {title_text}"
 		lab_filter_details = course_scheduling.lab_filter.get_lab_filter_details(
 			label, course_text_for_filters, attributes_text=attributes_text
@@ -109,7 +122,7 @@ def load_and_parse_class_data_from_file(input_file: str, filter_spec: course_sch
 		if label is not None and subject is not None and course_number is not None and section is not None:
 			include_row, exclusion_reason = course_scheduling.course_filter.evaluate_class_inclusion(
 				filter_spec, label, subject, course_number, level, campus,
-				course_text=course_text_for_filters, attributes_text=attributes_text,
+				course_text=course_text_for_filters, attributes_text=attributes_text, crn=crn_text,
 			)
 
 		raw_row = {

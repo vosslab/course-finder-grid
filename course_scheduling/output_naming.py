@@ -8,7 +8,12 @@ course-number series, and subject filters.
 
 #============================================
 
-def generate_output_filename(subjects: list[str] | None, levels: list[str] | None, numbers: list[int] | None, campus: list[str] | None) -> str:
+def generate_output_filename(
+	subjects: list[str] | None,
+	levels: list[str] | None,
+	numbers: list[int] | None,
+	campus: list[str] | None,
+) -> str:
 	"""
 	Generate a dynamic output filename from the active filter selections.
 

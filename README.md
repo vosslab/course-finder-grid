@@ -71,7 +71,7 @@ For a draft-schedule CSV that should not contact Banner, use the dedicated
 builder with an explicit output name:
 
 ```bash
-source source_me.sh && python3 tools/build_grid_from_csv.py \
+source source_me.sh && python3 launchers/build_grid_from_csv.py \
     -i data/spring_2027_courses.csv --biol --chicago -n 100 -n 200 \
     -o biol_lower_division_chicago.xlsx
 ```

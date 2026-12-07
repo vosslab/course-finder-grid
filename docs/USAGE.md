@@ -22,10 +22,9 @@ source source_me.sh && python3 build_grids_from_html.py \
 ```
 
 The default subject set is `BIOL`, `PHYS`, `CHEM`, `BCHM`. The library is
-subject-agnostic; the default lives only in the root entry point. This command always
-builds the standard preset grid matrix (lower undergrad, full undergrad, 300-level,
-graduate, Schaumburg, lab-only, raw table, all-courses); for custom campus, level, or
-course-number filtering use `tools/build_grid_from_csv.py` instead.
+subject-agnostic. This command applies the standard grid presets and includes only tabs
+with course data. For custom campus, level, or course-number filtering, use
+`launchers/build_grid_from_csv.py`.
 
 ### CSV workflow (build grid from a draft-schedule CSV)
 
@@ -33,7 +32,7 @@ Build a schedule grid from a CSV enrollment export without downloading
 live HTML:
 
 ```bash
-source source_me.sh && python3 tools/build_grid_from_csv.py \
+source source_me.sh && python3 launchers/build_grid_from_csv.py \
     -i path/to/your_courses.csv \
     --biol --chem --phys --bchm --chicago \
     -n 100 -n 200 -n 300 \
@@ -99,14 +98,53 @@ tmux attach -t cfmail
 
 The abbreviated equivalent is `tmux a -t cfmail`.
 
-The daemon sends reports Mon-Thu at 8:03am and Fri at 8:03am and 6:07pm. Its term code is the
-`TERM_CODE` value in `run_email_tmux.sh`. The tmux supervisor restarts an unexpectedly exited
-scheduler; it repeats the real test email before starting each replacement scheduler process.
-Report generation and the native Mail helper remain short-lived processes.
+With a YAML configuration, one daemon checks each named report at its configured times. Without
+a config path, the launcher checks the `TERM_CODE` in `run_email_tmux.sh` at 8:03 a.m. weekdays
+and 6:07 p.m. Fridays. The supervisor tests Mail delivery before starting or restarting the
+scheduler. Report generation and the native Mail helper remain short-lived processes.
 
 Runtime activity and errors go to `logs/email_schedule_report.log`, including retries,
 failures, startup-test results, and supervisor restarts. The log rotates at 5 MB and keeps
 three numbered backups.
+
+### Configure multiple reports
+
+Create `config/email_reports.yaml` using the example and field definitions in
+[YAML_FILE_FORMAT.md](YAML_FILE_FORMAT.md#email-report-configuration). The file is local to the
+mailer host. Validate it and start the scheduler from the repository root.
+
+```bash
+source source_me.sh && python3 launchers/email_schedule_report.py \
+    --check-config --config config/email_reports.yaml
+./run_email_tmux.sh --config config/email_reports.yaml
+```
+
+The scheduler checks each report's terms in the order listed. Reports due at the same time run
+sequentially. The times use the host's clock. Each term sends a separate email and workbook when
+it has reportable changes. The workbook omits empty tabs. A report with no baseline seeds its
+history on the first successful check. Existing baselines survive restarts. Restart `cfmail`
+between checks to apply config edits.
+
+To move the existing Spring science alerts to a report named `science`, stop `cfmail` between
+checks. Copy the Spring snapshots and full-section memory to the new report's cache directory
+before starting the YAML scheduler. Preserve the snapshot modification times so the report's
+last-run date remains accurate. The commands below leave existing files in the destination intact.
+
+```bash
+mkdir -p cache/reports/science
+cp -pn cache/*_202720.csv cache/full_course_memory.yaml cache/reports/science/
+```
+
+The following dry run inspects a configured term and leaves its baseline intact.
+
+```bash
+source source_me.sh && python3 launchers/email_schedule_report.py \
+    --config config/email_reports.yaml --report science --term 202810 --dry-run
+```
+
+Use `--refresh-baseline` for an intentional reset or to seed a term before the first scheduled
+check. Run manual refreshes and sends for a configured report between scheduled runs because
+they write that report's cache.
 
 ### Refreshing the baseline
 
@@ -114,7 +152,7 @@ Refresh the cache and full-section memory before a loop starts without
 composing or sending email:
 
 ```bash
-source source_me.sh && python3 tools/email_schedule_report.py \
+source source_me.sh && python3 launchers/email_schedule_report.py \
 	-t 202710 --refresh-baseline
 ```
 
@@ -138,22 +176,22 @@ untouched. Baseline refresh is all-or-nothing.
 
 ## Advanced tools
 
-### tools/email_schedule_report.py
+### launchers/email_schedule_report.py
 
 Run a single report pass without the daemon:
 
 ```bash
 # Normal report (dry-run is the default: detect changes, log email text, do not send):
-source source_me.sh && python3 tools/email_schedule_report.py -t 202710
+source source_me.sh && python3 launchers/email_schedule_report.py -t 202710
 
 # Explicit dry run (same behavior as the default):
-source source_me.sh && python3 tools/email_schedule_report.py -t 202710 -n
+source source_me.sh && python3 launchers/email_schedule_report.py -t 202710 -n
 
 # Send a report immediately when there are meaningful changes:
-source source_me.sh && python3 tools/email_schedule_report.py -t 202710 -e
+source source_me.sh && python3 launchers/email_schedule_report.py -t 202710 -e
 
 # Run in loop mode (same schedule as the tmux daemon):
-source source_me.sh && python3 tools/email_schedule_report.py -t 202710 --loop
+source source_me.sh && python3 launchers/email_schedule_report.py -t 202710 --loop
 ```
 
 Flags:
@@ -179,12 +217,12 @@ Use this command to request or verify the helper's Automation permission
 without downloading course data, changing caches, or starting the daemon. Run
 `./build_course_finder_mailer.sh` first if the generated app is absent.
 
-### tools/build_grid_from_csv.py
+### launchers/build_grid_from_csv.py
 
 Build a schedule grid from a CSV file:
 
 ```bash
-source source_me.sh && python3 tools/build_grid_from_csv.py \
+source source_me.sh && python3 launchers/build_grid_from_csv.py \
     -i <csv_file> [filter flags] [-o output.xlsx]
 ```
 
@@ -200,7 +238,7 @@ subject codes are downloaded. The HTML command always runs the full preset grid 
 (lower undergrad, full undergrad, 300-level, graduate, Schaumburg, lab-only, raw table,
 all-courses) regardless of other flags; per-grid campus or level filters do not apply here.
 
-`tools/build_grid_from_csv.py` accepts the full filter set:
+`launchers/build_grid_from_csv.py` accepts the full filter set:
 
 - `--biol`, `--chem`, `--phys`, `--bchm`, `--math`: subject toggles.
 - `-n 100`, `-n 200`, `-n 300`, `-n 400`: keep only the given course-number series (repeatable).
@@ -249,7 +287,7 @@ parser table, and an all-courses sheet.
 
 Runtime state lives at the repo root and is gitignored: `cache/` (per-subject
 snapshot CSVs and `full_course_memory.yaml`), `logs/`, and `output/` (generated
-grids). `tools/email_schedule_report.py`
+grids). `launchers/email_schedule_report.py`
 maintains a YAML snapshot at `cache/full_course_memory.yaml` to distinguish a
 genuine capacity increase from a section that simply filled, lost a seat, and
 refilled.

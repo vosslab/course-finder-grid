@@ -138,7 +138,9 @@ def load_grid_rows(input_file: str, filter_spec: course_scheduling.course_filter
 			if course_number is None:
 				course_number = course_scheduling.course_label.extract_course_number(label)
 
-			if not course_scheduling.course_filter.should_include_class(filter_spec, label, subject, course_number, level, campus):
+			if not course_scheduling.course_filter.should_include_class(
+				filter_spec, label, subject, course_number, level, campus,
+			):
 				continue
 
 			label = label.replace(' ', '\n')

@@ -3,10 +3,10 @@ Sleep-loop scheduler for recurring schedule report runs.
 
 Owns only the question of when to run again: it computes the next scheduled
 slot, sleeps until then, and invokes a caller-supplied callback in-process. The
-loop entry supplies a callback that starts one short-lived report subprocess per
-scheduled fire, keeping the long-lived scheduler free of the report pipeline.
+loop entry supplies a callback that starts short-lived report subprocesses for
+each scheduled slot, keeping the long-lived scheduler free of the report pipeline.
 
-Schedule:
+Default schedule:
   Mon-Thu: 8:03am
   Fri:     8:03am and 6:07pm
   Sat-Sun: skip (sleeps until Monday 8:03am)
@@ -29,7 +29,9 @@ SCHEDULE.append((4, 18, 7))
 
 #============================================
 
-def next_run_time(now: datetime.datetime) -> datetime.datetime:
+def next_run_time(now: datetime.datetime,
+		schedule: collections.abc.Iterable[tuple[int, int, int]] = SCHEDULE,
+		) -> datetime.datetime:
 	"""
 	Calculate the next scheduled run time from now.
 
@@ -39,25 +41,17 @@ def next_run_time(now: datetime.datetime) -> datetime.datetime:
 	Returns:
 		Datetime of the next scheduled slot.
 	"""
-	# Check remaining slots today
-	for dow, hour, minute in SCHEDULE:
-		if dow != now.weekday():
-			continue
-		candidate = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-		if candidate > now:
-			return candidate
-
-	# Check each of the next 7 days for the earliest slot
-	for days_ahead in range(1, 8):
+	slots = sorted(schedule)
+	if not slots:
+		raise ValueError("Schedule must contain at least one slot.")
+	# Search a complete week, including the remainder of today.
+	for days_ahead in range(8):
 		future_date = now.date() + datetime.timedelta(days=days_ahead)
-		future_dow = future_date.weekday()
-		for dow, hour, minute in SCHEDULE:
-			if dow == future_dow:
-				candidate = datetime.datetime.combine(
-					future_date,
-					datetime.time(hour, minute),
-				)
-				return candidate
+		for dow, hour, minute in slots:
+			if dow == future_date.weekday():
+				candidate = datetime.datetime.combine(future_date, datetime.time(hour, minute))
+				if candidate > now:
+					return candidate
 
 	# Should never reach here with a weekly schedule
 	raise RuntimeError("No scheduled slots found within 7 days")
@@ -84,37 +78,37 @@ def format_duration(seconds: int) -> str:
 
 #============================================
 
-def run_loop(callback: collections.abc.Callable[[], None]) -> None:
+def run_loop(callback: collections.abc.Callable[[datetime.datetime], None],
+		schedule: collections.abc.Iterable[tuple[int, int, int]] = SCHEDULE,
+		) -> None:
 	"""
 	Sleep until the next scheduled slot, then run the callback, forever.
 
 	Args:
-		callback: Zero-argument callable run at each scheduled slot. The caller
-			binds the report run (term and subjects) into this callback so the
-			scheduler stays term- and subject-agnostic.
+		callback: Callable run at each scheduled slot with its nominal datetime.
+		schedule: Weekday, hour, minute tuples to check.
 	"""
+	slots = tuple(sorted(schedule))
+	if not slots:
+		raise ValueError("Schedule must contain at least one slot.")
 	print("=== Course schedule email loop started ===")
-	print("  schedule: Mon-Thu 8:03am, Fri 8:03am + 6:07pm")
 	print(flush=True)
-
+	# Begin strictly after process launch, so starting a daemon never replays old slots.
+	target = next_run_time(datetime.datetime.now(), slots)
 	while True:
 		now = datetime.datetime.now()
-		target = next_run_time(now)
-		wait_secs = int((target - now).total_seconds())
+		wait_secs = max(0.0, target.timestamp() - now.timestamp())
 		target_str = target.strftime("%a %B %-d at %-I:%M%p")
-		duration_str = format_duration(wait_secs)
+		duration_str = format_duration(int(wait_secs))
 		timestamp = now.strftime("%Y-%m-%d %H:%M")
 		print(f"[{timestamp}] Next run: {target_str} (sleeping {duration_str})", flush=True)
-		time.sleep(wait_secs)
+		if wait_secs:
+			time.sleep(wait_secs)
 
-		# Run the report in-process at the scheduled slot.
-		now = datetime.datetime.now()
-		timestamp = now.strftime("%Y-%m-%d %H:%M")
-		print(f"\n[{timestamp}] Running scheduled report ...", flush=True)
-		callback()
+		print(f"\n[{target.strftime('%Y-%m-%d %H:%M')}] Running scheduled report ...", flush=True)
+		callback(target)
 		now = datetime.datetime.now()
 		timestamp = now.strftime("%Y-%m-%d %H:%M")
 		print(f"[{timestamp}] Done\n", flush=True)
-
-		# Small buffer so we don't re-fire the same minute.
-		time.sleep(90)
+		# A target-based lookup catches slots crossed while the report ran.
+		target = next_run_time(target, slots)

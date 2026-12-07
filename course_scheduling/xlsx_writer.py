@@ -21,7 +21,11 @@ import course_scheduling.schedule_colors
 
 #============================================
 
-def format_merged_cells(ws: openpyxl.worksheet.worksheet.Worksheet, waitlisted_labels: set | None = None, enrollment_ratios: dict | None = None) -> None:
+def format_merged_cells(
+	ws: openpyxl.worksheet.worksheet.Worksheet,
+	waitlisted_labels: set | None = None,
+	enrollment_ratios: dict | None = None,
+) -> None:
 	"""
 	Format all merged cells: center align, vertical align, wrap text, and color with a black 2pt border.
 
@@ -53,7 +57,9 @@ def format_merged_cells(ws: openpyxl.worksheet.worksheet.Worksheet, waitlisted_l
 		label_key = course_scheduling.course_label.normalize_label_key(course_label)
 		is_waitlisted = label_key in waitlisted_labels
 		enrollment_ratio = enrollment_ratios.get(label_key)
-		hex_color = course_scheduling.schedule_colors.label_to_pastel_hex(course_label, waitlisted=is_waitlisted, enrollment_ratio=enrollment_ratio)
+		hex_color = course_scheduling.schedule_colors.label_to_pastel_hex(
+			course_label, waitlisted=is_waitlisted, enrollment_ratio=enrollment_ratio,
+		)
 		fill = openpyxl.styles.PatternFill(start_color=hex_color, end_color=hex_color, fill_type="solid")
 
 		# Apply the formatting to the top-left cell
@@ -70,7 +76,13 @@ def format_merged_cells(ws: openpyxl.worksheet.worksheet.Worksheet, waitlisted_l
 
 #============================================
 
-def format_schedule_sheet(ws: openpyxl.worksheet.worksheet.Worksheet, schedule_grid: dict, classes_list: list, columns_needed: dict, starting_columns: dict) -> None:
+def format_schedule_sheet(
+	ws: openpyxl.worksheet.worksheet.Worksheet,
+	schedule_grid: dict,
+	classes_list: list,
+	columns_needed: dict,
+	starting_columns: dict,
+) -> None:
 	"""
 	Place each class into the grid and merge cells across its duration.
 
@@ -104,7 +116,9 @@ def format_schedule_sheet(ws: openpyxl.worksheet.worksheet.Worksheet, schedule_g
 
 		for day in class_days:
 			start_column = starting_columns[day]
-			column_num = course_scheduling.grid_model.find_available_column(filled_grid_status, start_column, begin_row_number, end_row_number)
+			column_num = course_scheduling.grid_model.find_available_column(
+				filled_grid_status, start_column, begin_row_number, end_row_number,
+			)
 
 			# Enter the class label in the first cell (begin_row_number)
 			ws.cell(row=begin_row_number, column=column_num).value = label
@@ -117,7 +131,11 @@ def format_schedule_sheet(ws: openpyxl.worksheet.worksheet.Worksheet, schedule_g
 
 #============================================
 
-def write_time_slots_to_column(ws: openpyxl.worksheet.worksheet.Worksheet, all_time_slots: list, column_number: int) -> None:
+def write_time_slots_to_column(
+	ws: openpyxl.worksheet.worksheet.Worksheet,
+	all_time_slots: list,
+	column_number: int,
+) -> None:
 	"""
 	Write the time-slot labels down a single column.
 
@@ -133,7 +151,13 @@ def write_time_slots_to_column(ws: openpyxl.worksheet.worksheet.Worksheet, all_t
 
 #============================================
 
-def write_spreadsheet_labels(ws: openpyxl.worksheet.worksheet.Worksheet, days_of_week: list, columns_needed: dict, starting_columns: dict, all_time_slots: list) -> None:
+def write_spreadsheet_labels(
+	ws: openpyxl.worksheet.worksheet.Worksheet,
+	days_of_week: list,
+	columns_needed: dict,
+	starting_columns: dict,
+	all_time_slots: list,
+) -> None:
 	"""
 	Write the time column, day headers, and per-day time labels.
 

@@ -179,17 +179,19 @@ def merge_cross_listed_courses(courses: list) -> list:
 
 		subject = subjects[0]
 		# Collect unique course numbers and sections
-		course_numbers = sorted(set(c["course_number"] for c in group))
+		course_numbers = sorted({
+			(c["course_number"], c["label"].split()[1].split("-", 1)[0]) for c in group
+		})
 		sections = sorted(set(c["section"] for c in group))
 
-		merged_label = build_merged_label(subject, course_numbers, sections)
+		merged_label = build_merged_label(subject, [number for _, number in course_numbers], sections)
 
 		# Use first course's meetings as representative
 		representative = group[0]
 		merged_course = {
 			"label": merged_label,
 			"subject": subject,
-			"course_number": course_numbers[0],
+			"course_number": course_numbers[0][0],
 			"section": sections[0],
 			"meetings": representative["meetings"],
 			"waitlisted": any(c["waitlisted"] for c in group),

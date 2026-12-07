@@ -18,12 +18,14 @@ class FilterSpec:
 		campus: selected campus names (e.g. ["CHICAGO CAMPUS"]) or None.
 		levels: selected levels ("U", "G") or None.
 		number: selected course-number series (100, 200, 300, 400) or None.
+		crns: selected Course Reference Numbers or None.
 		lab_only: keep only likely lab sections when True.
 	"""
 	subjects: list[str] | None = None
 	campus: list[str] | None = None
 	levels: list[str] | None = None
 	number: list[int] | None = None
+	crns: frozenset[str] | None = None
 	lab_only: bool = False
 
 
@@ -38,6 +40,7 @@ def evaluate_class_inclusion(
 	campus: str | None,
 	course_text: str | None = None,
 	attributes_text: str | None = None,
+	crn: str | None = None,
 ) -> tuple:
 	"""
 	Evaluate whether a class passes all active filters and return reason metadata.
@@ -50,6 +53,8 @@ def evaluate_class_inclusion(
 	# Filter by subject (if subjects are provided)
 	if subject and filter_spec.subjects and subject not in filter_spec.subjects:
 		return False, "subject_filter"
+	if filter_spec.crns and crn not in filter_spec.crns:
+		return False, "crn_filter"
 
 	course_integer = None
 	if course_number is not None:
@@ -79,7 +84,9 @@ def evaluate_class_inclusion(
 		return False, "campus_filter"
 
 	if filter_spec.lab_only:
-		lab_filter_details = course_scheduling.lab_filter.get_lab_filter_details(label, course_text, attributes_text=attributes_text)
+		lab_filter_details = course_scheduling.lab_filter.get_lab_filter_details(
+			label, course_text, attributes_text=attributes_text,
+		)
 		if not lab_filter_details["is_probable_lab"]:
 			return False, f"lab_filter:{lab_filter_details['reason']}"
 

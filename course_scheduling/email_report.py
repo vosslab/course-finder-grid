@@ -12,19 +12,31 @@ import datetime
 
 #============================================
 
-def build_email_subject(today: datetime.date) -> str:
+def build_email_subject(today: datetime.date, term_label: str | None = None,
+		report_name: str | None = None) -> str:
 	"""
 	Build the email subject line for a report run.
 
 	Args:
 		today: The date the report is generated.
+		term_label: Optional human-readable semester label.
+		report_name: Optional configured report name.
 
 	Returns:
-		Subject line like "Course Schedule Grid for Mon, June 29".
+		Subject line with the optional report and semester labels.
 	"""
 	day_name = today.strftime("%a")
 	month_day = today.strftime("%B %-d")
-	subject = f"Course Schedule Grid for {day_name}, {month_day}"
+	labels = []
+	if report_name is not None:
+		labels.append(report_name.replace("_", " ").title())
+	if term_label is not None:
+		labels.append(term_label.replace("_", " "))
+	label_text = ", ".join(labels)
+	if label_text:
+		subject = f"Course Schedule Grid for {label_text} on {day_name}, {month_day}"
+	else:
+		subject = f"Course Schedule Grid for {day_name}, {month_day}"
 	return subject
 
 

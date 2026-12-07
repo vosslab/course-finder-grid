@@ -1,16 +1,14 @@
 # YAML file format
 
-This repository currently uses YAML for generated full-course notification
-state. See [FILE_FORMATS.md](FILE_FORMATS.md) for the complete input and output
-format inventory.
+The email scheduler reads a local YAML report configuration and uses separate YAML files for
+generated full-course notification state. See [FILE_FORMATS.md](FILE_FORMATS.md) for the complete
+input and output format inventory.
 
 ## Interface boundary
 
-`cache/full_course_memory.yaml` is generated cache state, not user
-configuration. The report pipeline reads it before a run and rewrites it after
-a non-dry baseline or report run. You may remove the file, or one term entry,
-to reset notification memory; routine color or report settings do not belong
-in this file.
+Edit `config/email_reports.yaml` to configure the mailer. The report pipeline owns the generated
+`full_course_memory.yaml` files and reads and writes them when seeding and checking reports.
+Removing a generated file or term entry resets its full-section notification history.
 
 There is currently no `config_files/subject_colors.yaml` in the repository and
 no YAML loader for that path. Subject colors come from the `SUBJECT_HUES`
@@ -19,15 +17,55 @@ A YAML file placed at `config_files/subject_colors.yaml` therefore has no
 effect in the current program. This document does not specify it as a user
 configuration interface.
 
+## Email report configuration
+
+Create a local `config/email_reports.yaml` on the mailer host. Use the following structure and
+replace the example recipient addresses with approved addresses. For a new address, update
+both the Python and Swift allowlists and rebuild the helper before enabling the report.
+[email_sender.py](../course_scheduling/email_sender.py)
+[course_finder_mailer.swift](../course_finder_mailer/course_finder_mailer.swift)
+
+```yaml
+reports:
+  science:
+    terms: ["202720", "202810"]
+    subjects: [BIOL, PHYS, CHEM, BCHM]
+    recipients: [bob@example.edu, colleague@example.edu]
+    schedule:
+      - {days: [mon, tue, wed, thu, fri], at: "08:03"}
+      - {days: [fri], at: "18:07"}
+  math:
+    terms: ["202810"]
+    subjects: [MATH]
+    recipients: [math-instructor@example.edu]
+    schedule:
+      - {days: [mon], at: "08:03"}
+    sections:
+      "202810": ["12345", "12346"]
+```
+
+| Field | Meaning |
+| --- | --- |
+| Report name | A stable lowercase identifier for the report's cache and workbook filenames. |
+| `terms` | Nonempty list of distinct, quoted six-digit Banner term codes. |
+| `subjects` | Nonempty list of distinct uppercase Banner subject codes. |
+| `recipients` | Nonempty list of distinct addresses approved by the Mail helper. |
+| `schedule` | One or more distinct weekly slots. Use `mon` through `sun` and quoted local `HH:MM` times. |
+| `sections` | Optional mapping from a listed term code to a nonempty list of distinct quoted CRNs. Omit the term to include all its selected subjects' sections. The example CRNs illustrate the format. |
+
+Configuration is read on scheduler startup. Use distinct names when reports need different
+schedules or recipients, even when their subjects overlap. A report's baseline and full-section
+history live under `cache/reports/<name>/`. Changing a name starts a new history. See
+[USAGE.md](USAGE.md#configure-multiple-reports) for validation and launch commands.
+
 ## Full-course memory
 
 ### Location and ownership
 
-The email-report path owns `cache/full_course_memory.yaml`. Its canonical path
-is `FULL_MEMORY_PATH` in [course_scheduling/csv_cache.py](../course_scheduling/csv_cache.py),
-and [course_scheduling/full_course_memory.py](../course_scheduling/full_course_memory.py)
-is its reader and writer. `cache/` is gitignored and created by the report
-workflow before production writes.
+The email-report path owns `cache/full_course_memory.yaml` for legacy reports and
+`cache/reports/<name>/full_course_memory.yaml` for named reports. The reader and writer live in
+[course_scheduling/full_course_memory.py](../course_scheduling/full_course_memory.py).
+The gitignored `cache/` directory is created by the report workflow before production writes.
 
 ### Canonical schema
 

@@ -28,7 +28,8 @@ course-finder-grid/
 +- LICENSE                    # symlink to primary license
 +- LICENSE.GPL-3.0.md         # GPLv3 license text
 +- course_scheduling/         # core Python package (code only, no runtime state)
-+- tools/                     # secondary CLI entry points
++- launchers/                 # application entry points and daemon supervisor
++- tools/                     # standalone domain utilities
 +- tests/                     # pytest suite + E2E scripts
 +- docs/                      # all project documentation
 +- devel/                     # developer tools (version bumps, changelog helpers)
@@ -43,8 +44,8 @@ course-finder-grid/
 
 ### course_scheduling/
 
-The pure-code package. No generated files, no runtime state. Every module is
-argparse-free except `cs_cli.py`.
+The package contains application code. Command-line parsing and orchestration
+live in `cs_cli.py` and `report_cli.py`.
 
 ```text
 course_scheduling/
@@ -67,7 +68,8 @@ course_scheduling/
 +- xlsx_merge.py                # merge per-tab xlsx files into one workbook
 +- parser_audit_tables.py       # raw/debug audit table writers (csv + xlsx)
 +- schedule_analysis_tables.py  # policy-audit table writers (common-hour, time-blocks)
-+- cs_cli.py                    # shared argparse flag definitions (only argparse module)
++- cs_cli.py                    # CSV grid command and shared filter arguments
++- report_cli.py                # email report command and scheduler dispatch
 +- output_naming.py             # descriptive xlsx filename builder from FilterSpec
 +- term_code.py                 # Banner term code -> human label (e.g. 202710 -> Fall_2026)
 +- change_detect.py             # per-subject change detection; pure diff seam + download path
@@ -82,12 +84,12 @@ course_scheduling/
 +- report_scheduler.py          # sleep-loop scheduler (Mon-Thu + Fri schedule)
 ```
 
-### tools/
+### launchers/
 
-Secondary CLI entry points run directly or via `source source_me.sh && python3`.
+Application entry points run directly or via `source source_me.sh && python3`.
 
 ```text
-tools/
+launchers/
 +- build_grid_from_csv.py    # grid from draft-schedule CSV; full filter set
 +- email_schedule_report.py  # one-shot or looping change-detection report
 +- run_email_scheduler.sh    # restart an unexpectedly exited loop daemon

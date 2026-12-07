@@ -1,122 +1,77 @@
 #!/bin/bash
 
-# Launch course schedule email in a tmux session.
-# Replaces the launchd plist which cannot send emails via Mail.app.
-#
-# Schedule (matches the old plist):
-#   Mon-Thu: 8:03am
-#   Fri:     8:03am and 6:07pm
-#
-# Usage:
-#   ./run_email_tmux.sh
-#   ./run_email_tmux.sh --skip-baseline-refresh
-#   ./run_email_tmux.sh --no-prime
-#
-# The daemon uses the default tmux server and a short 'cfmail' session. Attach with:
-#   tmux attach -t cfmail
-
+# Launch the course schedule mail daemon on the default tmux server.
 SESSION_NAME="cfmail"
-ISOLATED_SESSION_NAME="cfmail"
-ISOLATED_TMUX_SOCKET="cfmail"
-LEGACY_SESSION_NAME="course_email"
-LEGACY_TMUX_SOCKET="course_email_daemon"
 REPO_ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 LOGFILE="$REPO_ROOT/logs/email_schedule_report.log"
 MAILER_EXECUTABLE="$REPO_ROOT/CourseFinderMailer.app/Contents/MacOS/CourseFinderMailer"
 TERM_CODE="202720"
-REFRESH_BASELINE_ON=1
+SCHEDULER_ARGS=("$TERM_CODE")
 
-if [ "$#" -eq 0 ]; then
-	:
-elif [ "$#" -eq 1 ] && {
-		[ "$1" = "--skip-baseline-refresh" ] || [ "$1" = "--no-prime" ]
-	}; then
-	REFRESH_BASELINE_ON=0
-else
-	echo "Usage: $0 [--skip-baseline-refresh|--no-prime]"
+if [ "$#" -eq 1 ] && { [ "$1" = "--skip-baseline-refresh" ] || [ "$1" = "--no-prime" ]; }; then
+	SCHEDULER_ARGS+=("$1")
+elif [ "$#" -eq 2 ] && [ "$1" = "--config" ]; then
+	CONFIG_PATH="$2"
+	if [[ "$CONFIG_PATH" != /* ]]; then
+		CONFIG_PATH="$PWD/$CONFIG_PATH"
+	fi
+	SCHEDULER_ARGS=(--config "$CONFIG_PATH")
+elif [ "$#" -ne 0 ]; then
+	echo "Usage: $0 [--config FILE | --skip-baseline-refresh | --no-prime]"
 	exit 1
 fi
-
-export PYTHONUNBUFFERED=1
-export PYTHONDONTWRITEBYTECODE=1
 
 if [ ! -x "$MAILER_EXECUTABLE" ]; then
 	echo "ERROR: CourseFinderMailer.app is missing or not executable."
 	echo "Build it first: ./build_course_finder_mailer.sh"
 	exit 1
 fi
-
-# Check if session already exists
-if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
-	echo "Session '$SESSION_NAME' already running."
-	echo "  attach: tmux attach -t $SESSION_NAME"
+if tmux has-session -t "=cfmail" 2>/dev/null; then
+	echo "Session 'cfmail' already running. Attach with: tmux attach -t cfmail"
 	exit 0
 fi
-
-# Do not start a duplicate while the briefly used 'cfmail' isolated server runs.
-if tmux -L "$ISOLATED_TMUX_SOCKET" has-session -t "$ISOLATED_SESSION_NAME" 2>/dev/null; then
+if tmux -L cfmail has-session -t "=cfmail" 2>/dev/null; then
 	echo "ERROR: The daemon is still running on the isolated tmux server."
-	echo "  attach: tmux -L $ISOLATED_TMUX_SOCKET attach -t $ISOLATED_SESSION_NAME"
-	echo "Remove that server before starting the visible default-server session:"
-	echo "  tmux -L $ISOLATED_TMUX_SOCKET kill-server"
+	echo "Stop it first: tmux -L cfmail kill-session -t cfmail"
 	exit 1
 fi
-
-# Do not start a second daemon while the previous dedicated server is running.
-if tmux -L "$LEGACY_TMUX_SOCKET" has-session -t "$LEGACY_SESSION_NAME" 2>/dev/null; then
+if tmux -L course_email_daemon has-session -t "=course_email" 2>/dev/null; then
 	echo "ERROR: The daemon is still running under its previous tmux names."
-	echo "  attach: tmux -L $LEGACY_TMUX_SOCKET attach -t $LEGACY_SESSION_NAME"
-	echo "Stop that session before migrating:"
-	echo "  tmux -L $LEGACY_TMUX_SOCKET kill-session -t $LEGACY_SESSION_NAME"
-	echo "Then rerun this launcher."
+	echo "Stop it first: tmux -L course_email_daemon kill-session -t course_email"
+	exit 1
+fi
+if tmux has-session -t "=course_email" 2>/dev/null; then
+	echo "ERROR: Stop the legacy session first: tmux kill-session -t course_email"
 	exit 1
 fi
 
-# Do not start a second daemon while the old default-socket session exists.
-if tmux has-session -t "$LEGACY_SESSION_NAME" 2>/dev/null; then
-	echo "ERROR: A legacy '$LEGACY_SESSION_NAME' session is running on the default tmux server."
-	echo "Stop it first: tmux kill-session -t $LEGACY_SESSION_NAME"
-	echo "Then rerun this launcher."
-	exit 1
-fi
-
-echo "Starting the default-server tmux session and Mail.app permission test..."
+echo "Starting cfmail and the Mail.app permission test."
 echo "If macOS asks whether CourseFinderMailer may control Mail, click Allow."
-echo "Starting tmux session '$SESSION_NAME'..."
-mkdir -p "$REPO_ROOT/logs"
-
-# A private unique directory prevents a stale or planted status file from
-# satisfying this launch's fail-closed permission gate.
-if ! STARTUP_STATUS_DIR="$(
-	mktemp -d "$REPO_ROOT/logs/email_scheduler_startup.XXXXXX"
-)"; then
+mkdir -p "$REPO_ROOT/logs" || exit 1
+# A private directory prevents a stale status file from satisfying the readiness gate.
+if ! STARTUP_STATUS_DIR="$(mktemp -d "$REPO_ROOT/logs/email_scheduler_startup.XXXXXX")"; then
 	echo "ERROR: Could not create the private startup-status directory."
 	exit 1
 fi
 STARTUP_STATUS_FILE="$STARTUP_STATUS_DIR/status"
-
 cleanup_startup_status() {
 	rm -f "$STARTUP_STATUS_FILE"
 	rmdir "$STARTUP_STATUS_DIR" 2>/dev/null || true
 }
 
-SUPERVISOR_COMMAND="./tools/run_email_scheduler.sh \"$TERM_CODE\" \"$STARTUP_STATUS_FILE\""
-if [ "$REFRESH_BASELINE_ON" -eq 0 ]; then
-	SUPERVISOR_COMMAND+=" --skip-baseline-refresh"
-fi
-TMUX_COMMAND="cd \"$REPO_ROOT\" && source source_me.sh && exec $SUPERVISOR_COMMAND"
-if ! tmux new-session -d -s "$SESSION_NAME" "$TMUX_COMMAND"; then
+# Pass paths as separate arguments to tmux and the bootstrap shell (ASVS 1.2.5).
+if ! tmux new-session -d -s "$SESSION_NAME" "$BASH" -c \
+	'cd "$1" && source source_me.sh && shift && exec ./launchers/run_email_scheduler.sh "$@"' \
+	cfmail "$REPO_ROOT" "$STARTUP_STATUS_FILE" "${SCHEDULER_ARGS[@]}"; then
 	cleanup_startup_status
-	echo "ERROR: tmux could not create session '$SESSION_NAME'."
+	echo "ERROR: tmux could not create the 'cfmail' session."
 	exit 1
 fi
 
-# Wait for an explicit result instead of treating process liveness as readiness.
 while [ ! -f "$STARTUP_STATUS_FILE" ]; do
-	if ! tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
+	if ! tmux has-session -t "=cfmail" 2>/dev/null && [ ! -f "$STARTUP_STATUS_FILE" ]; then
 		cleanup_startup_status
-		echo "ERROR: Session '$SESSION_NAME' exited before reporting startup status."
-		echo "Check $LOGFILE for the startup error."
+		echo "ERROR: Session 'cfmail' exited before reporting startup status. Check $LOGFILE."
 		exit 1
 	fi
 	sleep 1
@@ -124,14 +79,18 @@ done
 
 IFS= read -r STARTUP_STATE < "$STARTUP_STATUS_FILE"
 cleanup_startup_status
-if [ "$STARTUP_STATE" != "ready" ]; then
-	echo "ERROR: Mail.app permission test failed; scheduler was not started."
-	echo "Check $LOGFILE for the native helper or Mail Automation error."
-	echo "In System Settings > Privacy & Security > Automation, allow"
-	echo "CourseFinderMailer to control Mail, then run this launcher again."
-	exit 1
-fi
-
-echo "Mail.app permission test passed; session '$SESSION_NAME' started."
-echo "  attach: tmux attach -t $SESSION_NAME"
-echo "  log:    $LOGFILE"
+case "$STARTUP_STATE" in
+	ready)
+		echo "Mail.app permission test passed. Attach with: tmux attach -t cfmail"
+		echo "Log: $LOGFILE"
+		;;
+	invalid-config)
+		echo "ERROR: Report configuration is invalid. Check $LOGFILE."
+		exit 1
+		;;
+	*)
+		echo "ERROR: Mail.app permission test failed. Check $LOGFILE."
+		echo "In System Settings > Privacy & Security > Automation, allow CourseFinderMailer to control Mail."
+		exit 1
+		;;
+esac

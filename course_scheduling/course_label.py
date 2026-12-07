@@ -9,6 +9,8 @@ strings as sortable integers.
 # Standard Library
 import re
 
+LABEL_PATTERN = r'([A-Z]+)\s+(\d+)([A-Z]?)-([A-Z0-9]+)'
+
 
 #============================================
 
@@ -22,12 +24,11 @@ def split_course_label(label: str) -> tuple | None:
 	Returns:
 		Tuple of (subject_code, course_number, section), or None if no match.
 	"""
-	regex = r'^([A-Z]+)\s(\d+)-(\d+[A-Z]?)$'
-	match = re.match(regex, label)
+	match = re.fullmatch(LABEL_PATTERN, label)
 	if match:
 		subject_code = match.group(1)  # First capture group: Subject code (e.g., BIOL)
 		course_number = int(match.group(2))  # Second capture group: Course number (e.g., 301)
-		section = match.group(3)        # Third capture group: Section number with optional letter (e.g., 01D or 24)
+		section = match.group(4)
 		return subject_code, course_number, section
 	else:
 		return None
@@ -74,14 +75,15 @@ def normalize_course_label(label: str | None) -> tuple:
 		return None, None, None, None
 
 	label_text = " ".join(label.split())
-	match = re.search(r'([A-Z]{2,5})\s+(\d+)-(\d+[A-Z]?)', label_text)
+	match = re.search(LABEL_PATTERN, label_text)
 	if not match:
 		return None, None, None, label_text
 
 	subject = match.group(1)
 	course_number = int(match.group(2))
-	section = match.group(3)
-	normalized_label = f"{subject} {course_number}-{section}"
+	course_suffix = match.group(3)
+	section = match.group(4)
+	normalized_label = f"{subject} {course_number}{course_suffix}-{section}"
 	return subject, course_number, section, normalized_label
 
 
@@ -186,7 +188,9 @@ def convert_section_number(section: str) -> int:
 
 	# If there's a letter part, encode it as a base-26 value (A=1, B=2, ..., Z=26)
 	if letter_part:
-		letter_value = ord(letter_part.upper()) - ord('A') + 1
+		letter_value = 0
+		for letter in letter_part.upper():
+			letter_value = letter_value * 26 + ord(letter) - ord('A') + 1
 		# Combine the numeric part with the letter's value in a consistent way
 		# Example: multiply the numeric part by 100 and add the letter's value
 		result = number * 100 + letter_value
@@ -215,13 +219,13 @@ def parse_merged_label(label: str) -> tuple:
 	if result is not None:
 		return result
 	# Try merged slash format: SUBJ NUM/NUM-SEC/SEC
-	merged_re = r'^([A-Z]+)\s+(\d+(?:/\d+)*)-(\d+[A-Z]?(?:/\d+[A-Z]?)*)$'
-	match = re.match(merged_re, label)
+	merged_re = r'([A-Z]+)\s+(\d+)[A-Z]?(?:/\d+[A-Z]?)*-([A-Z0-9]+)(?:/[A-Z0-9]+)*'
+	match = re.fullmatch(merged_re, label)
 	if match:
 		subject_code = match.group(1)
 		# Take the lowest (first) course number
-		course_number = int(match.group(2).split('/')[0])
+		course_number = int(match.group(2))
 		# Take the first section
-		section = match.group(3).split('/')[0]
+		section = match.group(3)
 		return subject_code, course_number, section
 	return None

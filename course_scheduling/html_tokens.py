@@ -115,7 +115,10 @@ def find_data_value_element(course_box: lxml.html.HtmlElement, label_text: str) 
 
 #============================================
 
-def find_first_data_value_element(course_box: lxml.html.HtmlElement, label_text_options: list) -> lxml.html.HtmlElement | None:
+def find_first_data_value_element(
+	course_box: lxml.html.HtmlElement,
+	label_text_options: list,
+) -> lxml.html.HtmlElement | None:
 	"""
 	Return the first matching data value element for any label in label_text_options.
 

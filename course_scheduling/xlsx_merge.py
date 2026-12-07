@@ -16,7 +16,10 @@ import openpyxl.worksheet.worksheet
 
 #============================================
 
-def copy_sheet(src_sheet: openpyxl.worksheet.worksheet.Worksheet, new_sheet: openpyxl.worksheet.worksheet.Worksheet) -> None:
+def copy_sheet(
+	src_sheet: openpyxl.worksheet.worksheet.Worksheet,
+	new_sheet: openpyxl.worksheet.worksheet.Worksheet,
+) -> None:
 	"""
 	Copy data, formatting, styles, and merged cells from src_sheet to new_sheet.
 

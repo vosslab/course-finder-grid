@@ -23,8 +23,8 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
 | [build_grids_from_html.py](../build_grids_from_html.py) | Root launcher: download HTML, build preset grid matrix, write merged workbook to `output/` |
 | [test_email_permission.py](../test_email_permission.py) | Send the CourseFinderMailer permission and delivery test |
 | [build_course_finder_mailer.sh](../build_course_finder_mailer.sh) | Build and locally sign the native Mail.app helper |
-| [tools/build_grid_from_csv.py](../tools/build_grid_from_csv.py) | One-off grid from a CSV export; accepts full filter set |
-| [tools/email_schedule_report.py](../tools/email_schedule_report.py) | One-shot or looping change-detection report; sends email via Mail.app |
+| [launchers/build_grid_from_csv.py](../launchers/build_grid_from_csv.py) | One-off grid from a CSV export; accepts full filter set |
+| [launchers/email_schedule_report.py](../launchers/email_schedule_report.py) | One-shot or looping change-detection report; sends email via Mail.app |
 | [run_email_tmux.sh](../run_email_tmux.sh) | Starts the email daemon in a named tmux session |
 
 ### Command and argument layer
@@ -195,9 +195,9 @@ build_grids_from_html.py
 ### CSV grid path
 
 ```text
-tools/build_grid_from_csv.py
+launchers/build_grid_from_csv.py
   |
-  +--> cs_cli.build_filter_spec()   # parse argparse -> FilterSpec
+  +--> cs_cli                       # parse arguments and build a FilterSpec
   +--> csv_courses                  # read CSV, apply FilterSpec, expand rows
   +--> grid_model                   # build in-memory grid
   +--> xlsx_writer                  # render to xlsx
@@ -210,22 +210,23 @@ tools/build_grid_from_csv.py
 ```text
 run_email_tmux.sh
   |
-  +--> default-server tmux session: tools/run_email_scheduler.sh
+  +--> default-server tmux session: launchers/run_email_scheduler.sh
          |
          +--> test_email_permission.py  # stable-helper permission gate + readiness status
-         +--> short-lived baseline refresh # optional; failure does not gate loop
+         +--> optional legacy baseline refresh
          +--> scheduler loop               # restart on unexpected exit
          |
-         +--> email_schedule_report.py --loop
+         +--> email_schedule_report.py --loop [--config FILE] -> report_cli
                 |
+                +--> report_config        # validates named reports and weekly slots
                 +--> report_logging       # pure-stdlib rotating file log
-                +--> report_scheduler     # pure-stdlib sleep loop
+                +--> report_scheduler     # dispatches due reports sequentially
                        |
                        +--> short-lived one-shot report child
                               |
                               +--> report_pipeline.run_report()
                                      |
-                                     +--> csv_cache
+                                     +--> csv_cache # independent snapshots per report
                                      +--> full_course_memory
                                      +--> change_detect
                                      |      |

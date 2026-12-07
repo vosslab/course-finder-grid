@@ -74,17 +74,15 @@ def extract_final_path(stdout_text: str) -> str:
 
 #============================================
 def assert_workbook_tabs(xlsx_path: str, term_code: str) -> None:
-	"""Load the merged workbook and assert tab set is exactly the 9 expected tabs.
-
-	Tabs must include all 9 grid stems (built from term_code) and must
-	not include any "common_hour" or "timeblock" tab (those are standalone files).
+	"""Verify the populated preset tabs for a published science term.
 
 	Args:
 		xlsx_path: Absolute path to the merged xlsx workbook.
 		term_code: Banner term code used to build expected tab names.
 	"""
-	# Build the exact expected tab names from the term_code.
-	expected_tabs = {
+	raw_tab = f"raw_table_{term_code}-grid"
+	all_courses_tab = f"all_courses_in_dept_{term_code}-grid"
+	preset_tabs = {
 		f"lower_undergrad_{term_code}-grid",
 		f"undergrad_level_{term_code}-grid",
 		f"300_level_undergrad_{term_code}-grid",
@@ -92,23 +90,23 @@ def assert_workbook_tabs(xlsx_path: str, term_code: str) -> None:
 		f"schaumburg_{term_code}-grid",
 		f"lab_chicago_{term_code}-grid",
 		f"lab_schaumburg_{term_code}-grid",
-		f"raw_table_{term_code}-grid",
-		f"all_courses_in_dept_{term_code}-grid",
+		raw_tab,
+		all_courses_tab,
 	}
-	wb = openpyxl.load_workbook(xlsx_path)
-	actual_tabs = set(wb.sheetnames)
-	# Tab names must match the expected set exactly.
-	assert actual_tabs == expected_tabs, (
-		f"Tab mismatch.\n  Expected: {sorted(expected_tabs)}\n  Got:      {sorted(actual_tabs)}"
-	)
-	# No merged "common_hour" or "timeblock" tabs should be present.
-	for tab in actual_tabs:
-		assert "common_hour" not in tab, (
-			f"Tab '{tab}' contains 'common_hour'; it must be a standalone file, not a merged tab."
+	wb = openpyxl.load_workbook(xlsx_path, read_only=True)
+	try:
+		actual_tabs = set(wb.sheetnames)
+		assert {raw_tab, all_courses_tab} <= actual_tabs <= preset_tabs, (
+			f"Tab mismatch.\n  Allowed: {sorted(preset_tabs)}\n  Got:     {sorted(actual_tabs)}"
 		)
-		assert "timeblock" not in tab, (
-			f"Tab '{tab}' contains 'timeblock'; it must be a standalone file, not a merged tab."
-		)
+		assert wb[raw_tab].max_row > 1, f"Raw tab {raw_tab!r} has no course rows"
+		for tab in actual_tabs - {raw_tab}:
+			assert any(
+				isinstance(value, str) and "\n" in value
+				for row in wb[tab].values for value in row
+			), f"Grid tab {tab!r} has no plotted courses"
+	finally:
+		wb.close()
 
 
 #============================================
@@ -157,7 +155,7 @@ def main() -> None:
 		f"Final stdout line is a path that does not exist on disk: {xlsx_path}"
 	)
 
-	# Step 4: Load the merged workbook and assert exactly 9 correct tabs.
+	# Step 4: Inspect the populated worksheets.
 	assert_workbook_tabs(xlsx_path, term_code)
 
 	# Step 5: Assert the two standalone analysis files exist in output/.

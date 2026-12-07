@@ -72,7 +72,10 @@ def expand_courses_to_grid_rows(courses: list, lab_only: bool = False) -> list:
 
 #============================================
 
-def load_grid_rows(html_files: list, filter_spec: course_scheduling.course_filter.FilterSpec) -> tuple[list, list, list, list]:
+def load_grid_rows(
+	html_files: list,
+	filter_spec: course_scheduling.course_filter.FilterSpec,
+) -> tuple[list, list, list, list]:
 	"""
 	Load grid rows from saved Course Finder HTML files.
 
@@ -92,7 +95,9 @@ def load_grid_rows(html_files: list, filter_spec: course_scheduling.course_filte
 	raw_rows = []
 	lab_debug_rows = []
 	for input_file in html_files:
-		parsed_courses, parsed_raw_rows, parsed_lab_debug_rows = course_scheduling.banner_parser.load_and_parse_class_data_from_file(input_file, filter_spec)
+		parsed_courses, parsed_raw_rows, parsed_lab_debug_rows = (
+			course_scheduling.banner_parser.load_and_parse_class_data_from_file(input_file, filter_spec)
+		)
 		all_courses.extend(parsed_courses)
 		raw_rows.extend(parsed_raw_rows)
 		lab_debug_rows.extend(parsed_lab_debug_rows)

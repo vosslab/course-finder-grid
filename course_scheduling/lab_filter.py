@@ -25,7 +25,11 @@ LAB_ONLY_COURSE_WHITELIST = {
 
 #============================================
 
-def get_lab_filter_details(label: str | None, course_text: str | None = None, attributes_text: str | None = None) -> dict:
+def get_lab_filter_details(
+	label: str | None,
+	course_text: str | None = None,
+	attributes_text: str | None = None,
+) -> dict:
 	"""
 	Return lab-filter decision details for debugging and reporting.
 
@@ -41,7 +45,9 @@ def get_lab_filter_details(label: str | None, course_text: str | None = None, at
 	section = None
 	whitelist_key = None
 	normalized_label = course_scheduling.course_label.normalize_label_key(label)
-	parsed_subject, parsed_course_number, parsed_section, parsed_label = course_scheduling.course_label.normalize_course_label(normalized_label)
+	parsed_subject, parsed_course_number, parsed_section, parsed_label = (
+		course_scheduling.course_label.normalize_course_label(normalized_label)
+	)
 	if parsed_label is not None:
 		normalized_label = parsed_label
 	if parsed_section is not None:

@@ -4,7 +4,7 @@ Input, runtime-state, and output formats for the course-schedule tools.
 
 ## CSV input
 
-`tools/build_grid_from_csv.py` reads a draft-schedule CSV with Python's
+`launchers/build_grid_from_csv.py` reads a draft-schedule CSV with Python's
 `csv.DictReader`. The file is opened as UTF-8 with CSV newline handling.
 
 The header must contain these columns. An empty file is accepted as zero rows;
@@ -94,9 +94,9 @@ output/<term_label>_schedule_grid-<YYYY_MM_DD>.xlsx
 ```
 
 When the term label differs from the term code, the second file is a byte copy
-of the first and is the path printed by the command. The merged workbook has
-one tab for each generated intermediate below; tab names are derived from the
-intermediate basename and truncated to Excel's 31-character limit.
+of the first and is the path printed by the command. The merged workbook includes the
+populated tabs below. Tab names come from the intermediate basename and use at most 31
+characters. A workbook with zero matching courses contains a single `No courses` tab.
 
 | Intermediate basename | Selection |
 | --- | --- |
@@ -151,8 +151,8 @@ user input or durable application state.
 ```
 
 - `version` is the integer `1`.
-- `recipients` is a non-empty, duplicate-free list limited to the two
-  application-approved report addresses.
+- `recipients` is a non-empty, duplicate-free list limited to the explicitly approved report
+  addresses.
 - `subject` is non-empty, contains neither line breaks nor NUL, and is at most
   512 UTF-8 bytes.
 - `body` contains no NUL and is at most 1,000,000 UTF-8 bytes.
@@ -165,14 +165,15 @@ successful Swift response may omit `error` or set it to null; a failed response
 includes error text. Python accepts only `status: "sent"` with no error value
 and rejects results larger than 16,384 bytes.
 
-## YAML state
+## YAML configuration and state
 
-`cache/full_course_memory.yaml` is a separate durable full-section-memory
-contract. Its schema and reset semantics are owned by
-[YAML_FILE_FORMAT.md](YAML_FILE_FORMAT.md).
+The scheduler reads report definitions from a local YAML file such as `config/email_reports.yaml`.
+Each named report keeps its generated full-section state at
+`cache/reports/<name>/full_course_memory.yaml`. Legacy reports use `cache/full_course_memory.yaml`.
+The configuration and state schemas are documented in [YAML_FILE_FORMAT.md](YAML_FILE_FORMAT.md).
 
 ## Related docs
 
 - [USAGE.md](USAGE.md): commands and workflow examples.
 - [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md): component ownership and data flow.
-- [YAML_FILE_FORMAT.md](YAML_FILE_FORMAT.md): full-course memory YAML schema.
+- [YAML_FILE_FORMAT.md](YAML_FILE_FORMAT.md): report configuration and full-section memory schemas.

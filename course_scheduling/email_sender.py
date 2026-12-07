@@ -29,10 +29,14 @@ def _get_repo_root() -> pathlib.Path:
 	return pathlib.Path(completed.stdout.strip())
 
 
-# Recipients for schedule change alerts
+# Default recipients for legacy schedule change alerts.
 RECIPIENTS = ("rseiser@roosevelt.edu", "nvoss@roosevelt.edu")
 STARTUP_TEST_RECIPIENT = "nvoss@roosevelt.edu"
-ALLOWED_RECIPIENTS = frozenset(RECIPIENTS)
+ALLOWED_RECIPIENTS = frozenset((
+	*RECIPIENTS,
+	"kpoulsonellestad@roosevelt.edu",
+	"nbrounsuzian@roosevelt.edu",
+))
 
 REPO_ROOT = _get_repo_root()
 MAILER_APP_PATH = REPO_ROOT / "CourseFinderMailer.app"
@@ -69,8 +73,7 @@ def build_mail_request(
 		ValueError: A recipient is empty, duplicated, or outside the allowlist.
 		FileNotFoundError: The requested attachment does not exist.
 	"""
-	# Limit the helper capability to the two established report recipients
-	# (ASVS 2.2.1 and 8.1.1).
+	# Limit the helper capability to approved report addresses (ASVS 2.2.1 and 8.1.1).
 	recipient_set = set(recipients)
 	if not recipients or len(recipient_set) != len(recipients):
 		raise ValueError("Mail recipients must be nonempty and unique.")

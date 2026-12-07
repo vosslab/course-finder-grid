@@ -36,7 +36,7 @@ starting a daemon or sending mail:
 
 ```bash
 bash -n run_email_tmux.sh
-bash -n tools/run_email_scheduler.sh
+bash -n launchers/run_email_scheduler.sh
 bash -n build_course_finder_mailer.sh
 ```
 
@@ -45,8 +45,8 @@ course data or writing output:
 
 ```bash
 source source_me.sh && python3 build_grids_from_html.py --help
-source source_me.sh && python3 tools/build_grid_from_csv.py --help
-source source_me.sh && python3 tools/email_schedule_report.py --help
+source source_me.sh && python3 launchers/build_grid_from_csv.py --help
+source source_me.sh && python3 launchers/email_schedule_report.py --help
 ```
 
 ## Verification lanes
