@@ -23,6 +23,9 @@
 
 ### Fixes and Maintenance
 
+- Pruned overlapping semester comparison, email alert, logging, and title-formatting tests.
+  Removed narrow checks for malformed inputs and temporary-file cleanup. The live grid smoke
+  test runs directly, so its single-test batch wrapper was removed from the test directory.
 - Refreshed the README, installation, usage, architecture, file map, formats, development,
   troubleshooting, and related-projects docs. Updated the unreleased 26.12 news and release
   notes. Replaced the old grid PNG with a current WebP and added an illustrative comparison

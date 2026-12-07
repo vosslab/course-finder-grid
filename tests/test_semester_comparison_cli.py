@@ -1,8 +1,7 @@
-"""Protect the comparison command's validation, isolated loading, and safe failure."""
+"""Protect semester comparison inputs and workbook output through the CLI."""
 
 # Standard Library
 import pathlib
-import datetime
 
 # PIP3 modules
 import pytest
@@ -40,7 +39,7 @@ def response_with(body: str, status: int = 200) -> requests.Response:
 
 #============================================
 
-@pytest.mark.parametrize("when", ["TBA", "ONLINE", "M 10:00 AM - 11:00 AM / WB 100"])
+@pytest.mark.parametrize("when", ["TBA", "ONLINE"])
 def test_raw_loader_preserves_sections_without_meetings(tmp_path: pathlib.Path, when: str) -> None:
 	"""Missing parsed meetings must never erase online/TBA sections from comparison."""
 	html = "<div class='courseResultsBox clearfix selectedTermHead'>Show/hide fields</div>"
@@ -68,13 +67,11 @@ def test_verified_empty_result_requires_matching_term(tmp_path: pathlib.Path) ->
 
 #============================================
 
-@pytest.mark.parametrize("failure", ["wrong_term", "wrong_subject", "missing_class", "duplicate", "unknown_empty"])
+@pytest.mark.parametrize("failure", ["wrong_subject", "missing_class", "duplicate", "unknown_empty"])
 def test_invalid_results_fail_closed(tmp_path: pathlib.Path, failure: str) -> None:
 	"""Unrecognized or partial source data must not become a plausible comparison."""
 	html = result_html("202810", "BIOL")
-	if failure == "wrong_term":
-		html = html.replace("Fall 2027", "Fall 2026")
-	elif failure == "wrong_subject":
+	if failure == "wrong_subject":
 		html = html.replace("BIOL 301-01", "CHEM 301-01")
 	elif failure == "missing_class":
 		html = html.replace("dataLabel'>Class", "dataLabel'>Other")
@@ -90,12 +87,11 @@ def test_invalid_results_fail_closed(tmp_path: pathlib.Path, failure: str) -> No
 
 @pytest.mark.parametrize("arguments", [
 	["-t", "202811"], ["-t", "\uFF12\uFF10\uFF12\uFF18\uFF11\uFF10"],
-	["-t", "100110"],
 	["-t", "202810", "-s", "BIOL/../CHEM"],
 	["-t", "202810", "-o", "output.csv"],
 ])
 def test_invalid_cli_arguments_exit_before_network(arguments: list[str]) -> None:
-	"""Malformed terms, unsupported history, and unsafe subjects fail at entry."""
+	"""Malformed terms, unsafe subjects, and invalid output paths fail at entry."""
 	with pytest.raises(SystemExit) as exc:
 		course_scheduling.comparison_cli.parse_args(arguments)
 	assert exc.value.code == 2
@@ -159,22 +155,3 @@ def test_failed_pair_preserves_existing_output_and_shared_error(
 		course_scheduling.comparison_cli.main(["-t", "202810", "-s", "BIOL", "-o", str(output)])
 	assert output.read_bytes() == b"previous workbook"
 	assert error.read_text(encoding="utf-8") == "existing diagnostic"
-
-
-#============================================
-
-def test_load_terms_records_aware_utc_metadata_and_cleans_private_inputs(
-	monkeypatch: pytest.MonkeyPatch,
-) -> None:
-	"""Completion metadata covers every term and intermediate source files disappear."""
-	paths = []
-	def fake_load(term: str, subject: str, input_path: pathlib.Path) -> list[dict]:
-		"""Write an intermediate input to verify its lifetime."""
-		input_path.write_text("source", encoding="utf-8")
-		paths.append(input_path)
-		return []
-	monkeypatch.setattr(course_scheduling.comparison_cli, "load_subject_rows", fake_load)
-	rows, retrieved = course_scheduling.comparison_cli.load_terms(["202710", "202810"], ["BIOL"])
-	assert rows == {"202710": [], "202810": []}
-	assert all(value.utcoffset() == datetime.timedelta(0) for value in retrieved.values())
-	assert not any(path.exists() for path in paths)

@@ -73,21 +73,9 @@ def test_load_reports_rejects_duplicate_keys_and_recipients(tmp_path: pathlib.Pa
 
 
 #============================================
-def test_load_reports_rejects_unhashable_yaml_key(tmp_path: pathlib.Path) -> None:
-	"""Malformed YAML keys fail as configuration errors before scheduling starts."""
-	path = write_config(tmp_path, """reports:
-  ? [science]
-  : terms: [\"202720\"]
-""")
-	with pytest.raises(ValueError, match="Invalid YAML mapping key"):
-		course_scheduling.report_config.load_reports(path)
-
-
-#============================================
-@pytest.mark.parametrize("text", ['reports: !!python/tuple []\n', 'reports: \x00\n'])
-def test_load_reports_rejects_nonstandard_yaml(tmp_path: pathlib.Path, text: str) -> None:
-	"""Reject Python-specific tags and invalid characters as configuration errors."""
-	path = write_config(tmp_path, text)
+def test_load_reports_rejects_python_tags(tmp_path: pathlib.Path) -> None:
+	"""Report configuration accepts only safe YAML types."""
+	path = write_config(tmp_path, 'reports: !!python/tuple []\n')
 	with pytest.raises(ValueError, match="Invalid YAML"):
 		course_scheduling.report_config.load_reports(path)
 

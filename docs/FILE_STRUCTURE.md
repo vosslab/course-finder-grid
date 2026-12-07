@@ -150,7 +150,6 @@ tests/
 +- fix_ascii_compliance.py          # single-file ASCII fix helper
 +- fix_whitespace.py                # single-file whitespace fix helper
 +- e2e/                             # non-browser E2E scripts (not run by pytest)
-|  +- run_all.sh                    # run all e2e_* scripts
 |  `- e2e_build_grids.py            # full HTML -> xlsx pipeline smoke test
 ```
 

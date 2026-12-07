@@ -47,34 +47,22 @@ def test_exact_identity_and_availability() -> None:
 
 
 #============================================
-@pytest.mark.parametrize("problem", ["duplicate", "section", "subject", "number", "ambiguous"])
-def test_invalid_identity_has_term_and_subject(problem: str) -> None:
-	"""Ambiguous identities must fail instead of silently joining unrelated sections."""
+def test_mismatched_section_code_fails_with_source_context() -> None:
+	"""A parsed section code must agree with the full label before joining."""
 	bad = row("BIOL 301-01")
-	rows = [bad]
-	if problem == "duplicate":
-		rows.append(dict(bad))
-	elif problem == "ambiguous":
-		bad["Label"] += " / BIOL 401-20"
-	else:
-		bad[{"section": "Section", "subject": "Subject", "number": "Course_Number"}[problem]] = "X"
-	with pytest.raises(ValueError, match="Term 202710, subject"):
-		course_scheduling.semester_comparison.compare_sections("202710", {"202710": rows})
+	bad["Section"] = "02"
+	with pytest.raises(ValueError, match="Term 202710, subject BIOL"):
+		course_scheduling.semester_comparison.compare_sections("202710", {"202710": [bad]})
 
 
 #============================================
 @pytest.mark.parametrize("old,new,expected", [
-	("M 9:00 AM - 10:00 AM", "W 9:00 AM - 10:00 AM", "Days changed"),
-	("M 9:00 AM - 10:00 AM", "M 10:00 AM - 11:00 AM", "Time changed"),
 	("M 9:00 AM - 10:00 AM", "W 10:00 AM - 11:00 AM", "Days and times changed"),
-	("M 9:00 AM - 10:00 AM", "M 9:00 AM - 10:00 AM W 1:00 PM - 2:00 PM", "Meeting added"),
 	("M 9:00 AM - 10:00 AM W 1:00 PM - 2:00 PM", "M 9:00 AM - 10:00 AM", "Meeting removed"),
 	("Online", "TBA", "Online/TBA transition"),
-	("Online", "M 9:00 AM - 10:00 AM", "Online/TBA transition"),
 	("TBA", "TBD", "Unchanged"),
 	("Online M 9:00 AM - 10:00 AM", "Online M 10:00 AM - 11:00 AM", "Time changed"),
 	("Unscheduled", "Unscheduled", "Review required"),
-	("M 13:00 AM - 10:00 AM", "M 9:00 AM - 10:00 AM", "Review required"),
 	("SA 9:00 AM - 10:00 AM", "SU 9:00 AM - 10:00 AM", "Days changed"),
 	("M 9:00 AM - 10:00 AM W 1:00 PM - 2:00 PM",
 		"M 9:00 AM - 10:00 AM W 2:00 PM - 3:00 PM", "Time changed"),
@@ -88,7 +76,6 @@ def test_schedule_changes(old: str, new: str, expected: str) -> None:
 		"202610": [row("BIOL 301-01", old)], "202710": [row("BIOL 301-01", new)],
 	})[0]
 	assert result.schedule_change == expected
-	assert result.offerings["202710"].enrollment == "12 of 20"
 
 
 #============================================

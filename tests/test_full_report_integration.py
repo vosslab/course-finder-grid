@@ -114,23 +114,12 @@ def test_waitlist_toggle_quiet_while_new_full_reports() -> None:
 		# CRN_B: genuinely went full for the first time
 		make_row(CRN_B, enrolled=30, capacity=30, label="BIOL 201", waitlisted="0"),
 	]
-	details, _has_real_changes = course_scheduling.change_detect.evaluate_subject_changes(
+	details, has_real_changes = course_scheduling.change_detect.evaluate_subject_changes(
 		new_rows, old_rows, term_code=TERM, memory=memory, first_run=False
 	)
 	summary = course_scheduling.change_summary.build_change_summary(
 		["BIOL"], {"BIOL": details}
 	)
+	assert has_real_changes is True
 	assert "BIOL 101" not in summary
 	assert "BIOL 201" in summary
-
-
-def test_gate_true_with_only_full_event() -> None:
-	"""A new full event flips the gate True even with no added/removed/modified."""
-	memory: dict = {TERM: {}}
-	old_rows = [make_row(CRN_A, enrolled=29, capacity=30)]
-	# the only meaningful movement is the section becoming full
-	new_rows = [make_row(CRN_A, enrolled=30, capacity=30)]
-	_details, has_real_changes = course_scheduling.change_detect.evaluate_subject_changes(
-		new_rows, old_rows, term_code=TERM, memory=memory, first_run=False
-	)
-	assert has_real_changes is True

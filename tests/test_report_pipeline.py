@@ -82,6 +82,6 @@ def test_overlapping_reports_keep_separate_baselines_and_attachments(
 	assert [message[0] for message in messages] == [(math_recipient,), (section_recipient,)]
 	assert [message[3] for message in messages] == [{"11111", "22222"}, {"11111"}]
 	for (name, _, _), (_, subject, path, _) in zip(reports, messages, strict=True):
-		assert "Fall 2027" in subject
+		assert f"{name.title()}, Fall 2027" in subject
 		assert path.parent == tmp_path / "output"
 		assert path.name.startswith(f"{name}_Fall_2027_")
