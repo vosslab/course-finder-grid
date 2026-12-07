@@ -50,9 +50,10 @@ The three semesters appear in chronological order. Term codes use six digits end
 subjects, and section labels.
 A download, validation, or save failure preserves any existing workbook at the output path.
 
-Start on **Summary** for course and section totals by subject. Below the counts, review changes
-across years in which the draft's courses were offered. The From and To columns date each
-change. Chicago and Schaumburg are independent offerings. For example, the same course can be
+Start on **Summary** for course and section totals by subject. Use **Offering Changes** to review
+changes across years in which the draft's courses were offered. Each sheet has one table with
+headers in the first row for CSV export. The From and To columns date each change.
+Chicago and Schaumburg are independent offerings. For example, the same course can be
 `Course not scheduled` in Chicago and `Added` in Schaumburg on separate rows. Campus availability
 uses named campuses and known room prefixes. Unresolved locations can prevent a campus
 availability classification. Format comparisons use known Banner formats and compare
@@ -63,8 +64,8 @@ sections. It shows section counts by term, the latest prior term, and the total 
 capacity for that term when every section has usable counts.
 
 On a subject tab, filter by course number, section code, or title independently. Course numbers
-retain suffixes such as `342A`, and section codes retain leading zeros such as `01A`. Summary's
-change list and Previously Offered also have separate subject, course number, and title filters.
+retain suffixes such as `342A`, and section codes retain leading zeros such as `01A`.
+Offering Changes and Previously Offered also have separate subject, course number, and title filters.
 Expand the collapsed group with Excel's **+** outline control for target section count, latest
 prior term, first start, and each term's format, campus, enrollment, instructor, and When/Where
 text. **Source Data** contains the Course Finder link, Banner term codes, and UTC retrieval times.
@@ -75,8 +76,17 @@ course number, including sections outside the displayed meeting pattern. For exa
 `Section not scheduled` and its target course count is at least one. If no target section of
 `BIOL 201` exists, the status is `Course not scheduled`.
 
-Availability also identifies `Added` sections with no comparison-term offering, `Returning`
-sections that reappear after skipping the latest comparison, and `Continuing` sections.
+The Summary labels spell out the comparison behind the shorter statuses on subject tabs.
+For a Fall 2027 draft, the three draft section counts add up to the total number of draft sections.
+
+| Summary metric | What counts |
+| --- | --- |
+| Draft sections also offered in Fall 2026 | The same course and section code is in the draft and Fall 2026 (`Continuing`). |
+| Draft sections back after skipping Fall 2026 | The same course and section code is in Fall 2025 and the draft, with no Fall 2026 offering (`Returning`). |
+| Draft sections with no prior offering in this comparison | The course and section code is in the draft and absent from both prior terms (`Added`). |
+| Previously offered sections absent from draft | A historical course and section code is absent from the draft, even if the course has a different draft section. |
+| Previously offered courses with zero draft sections | The historical course has no draft sections at all and appears once on Previously Offered. |
+
 Schedule changes compare every day/start/end meeting block, including distinct Saturday and
 Sunday meetings, regardless of room or block order. Absent offerings and Online/TBA meetings
 are explicit. `Review required` flags a schedule that needs inspection.

@@ -146,6 +146,7 @@ def _write_subject(
 #============================================
 def _write_overview(
 	summary: openpyxl.worksheet.worksheet.Worksheet,
+	offering_changes: openpyxl.worksheet.worksheet.Worksheet,
 	previously_offered: openpyxl.worksheet.worksheet.Worksheet,
 	terms: list[str],
 	subjects: list[str],
@@ -192,27 +193,29 @@ def _write_overview(
 
 	metrics = [(f'{term} {unit}', f'{_term_label(term)} {unit}')
 		for term in terms for unit in ('courses', 'sections')]
-	metrics.extend((status, f'{status} sections') for status in ('Continuing', 'Returning', 'Added'))
+	prior_term = _term_label(terms[-2]) if len(terms) > 1 else 'the prior term'
+	metrics.extend([
+		('Continuing', f'Draft sections also offered in {prior_term}'),
+		('Returning', f'Draft sections back after skipping {prior_term}'),
+		('Added', 'Draft sections with no prior offering in this comparison'),
+		('Historical sections not scheduled', 'Previously offered sections absent from draft'),
+		('Previously offered courses', 'Previously offered courses with zero draft sections'),
+	])
 	metrics.extend((metric, metric) for metric in (
-		'Historical sections not scheduled',
-		'Previously offered courses', 'Changed meeting schedules', 'Courses with format changes',
+		'Changed meeting schedules', 'Courses with format changes',
 	))
 	totals = [[label, *(counts[subject][key] for subject in subjects),
 		sum(counts[subject][key] for subject in subjects)] for key, label in metrics]
-	summary_widths = [38, 16, 30, 15, 15, 23, 16, 22, 29]
-	summary_widths.extend([15] * (len(subjects) + 2 - len(summary_widths)))
-	_write_row(summary, 1, [f'{_term_label(target)} schedule comparison'], bold=True)
-	_write_table(summary, ['Metric', *subjects, 'Total'], totals, summary_widths, header_row=3)
+	_write_table(summary, ['Metric', *subjects, 'Total'], totals, [56] + [12] * (len(subjects) + 1))
 	centered = openpyxl.styles.Alignment(horizontal='center', vertical='top', wrap_text=True)
-	for values in summary.iter_rows(min_row=3, max_row=3 + len(totals), min_col=2, max_col=len(subjects) + 2):
+	for values in summary.iter_rows(min_col=2):
 		for cell in values:
 			cell.alignment = centered
-	review_header = len(metrics) + 6
-	_write_row(summary, review_header - 1, ['Changes across observed offerings'], bold=True)
-	_write_table(summary, [
-		'Subject', 'Course number', 'Title', 'From', 'To', 'Format', 'Campus', 'Campus availability', 'Section codes',
-	], review, summary_widths, header_row=review_header)
 	summary.freeze_panes = 'A2'
+	_write_table(offering_changes, [
+		'Subject', 'Course number', 'Title', 'From', 'To', 'Format', 'Campus', 'Campus availability', 'Section codes',
+	], review, [12, 16, 30, 15, 15, 23, 16, 22, 29])
+	offering_changes.freeze_panes = 'D2'
 	_write_table(previously_offered,
 		['Subject', 'Course number', 'Title', 'Last offered',
 			*(_term_label(term) for term in terms), 'Last enrolled', 'Last capacity'],
@@ -232,8 +235,9 @@ def write_comparison_workbook(
 	workbook = openpyxl.Workbook()
 	summary = workbook.active
 	summary.title = 'Summary'
+	offering_changes = workbook.create_sheet('Offering Changes')
 	previously_offered = workbook.create_sheet('Previously Offered')
-	_write_overview(summary, previously_offered, terms, subjects, rows)
+	_write_overview(summary, offering_changes, previously_offered, terms, subjects, rows)
 	for subject in subjects:
 		_write_subject(workbook.create_sheet(subject), terms, [row for row in rows if row.subject == subject])
 	source = workbook.create_sheet('Source Data')

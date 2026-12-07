@@ -23,6 +23,10 @@
   section codes, and titles appear separately, with subject filters in the cross-subject tables.
 - Report campus additions and absences on separate comparison rows and compare formats within
   each campus. Campus availability uses confirmed location evidence from Course Finder.
+- Moved the change history to Offering Changes and kept Summary as a counts table. Both
+  sheets start with column headers for CSV export. Updated the documentation and preview.
+- Clarified the Summary counts by naming the prior term and distinguishing absent section
+  codes from courses with zero draft sections. Updated the usage guide and preview.
 - Approved two additional faculty recipients for schedule reports. Configured separate health
   sciences and biology plus health sciences workbooks for Spring and Fall 2027, with each workbook
   routed to its assigned recipient.

@@ -103,7 +103,8 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
   It also compares observed course offerings across years for format and section-code changes,
   tracking availability independently at each campus.
 - [course_scheduling/comparison_writer.py](../course_scheduling/comparison_writer.py): writes
-  the summary, historical courses, sortable subject tabs, and source data before atomically saving.
+  separate tables for totals, offering changes, historical courses, and subject sections, plus source data.
+  It atomically saves the finished workbook.
 
 ### Change detection and email path
 

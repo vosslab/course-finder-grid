@@ -123,8 +123,9 @@ filename in the current directory when `-o` is omitted.
 
 [launchers/build_semester_comparison.py](../launchers/build_semester_comparison.py) writes
 `output/<term_label>_schedule_comparison-<YYYY_MM_DD>.xlsx` by default. The workbook opens on
-`Summary`, which shows subject totals, independent campus availability, and dated changes in
-delivery and section codes.
+`Summary`, which contains course and section counts by subject. `Offering Changes` shows
+independent campus availability and dated changes in delivery and section codes.
+Both sheets start with the header row of a single table for CSV export.
 `Previously Offered` has one row per historical course with no target sections. It includes
 numeric term section counts and the latest available term's enrollment and capacity totals.
 `Source Data` holds the Banner source link, term codes, and UTC retrieval times.

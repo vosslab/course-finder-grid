@@ -43,7 +43,7 @@ def test_workbook_roundtrip_preserves_source_and_expandable_details(tmp_path: pa
 	row = make_comparison('Section not scheduled', 'Online/TBA transition')
 	course_scheduling.comparison_writer.write_comparison_workbook(output, terms, timestamps, [row], ['BIOL'])
 	workbook = openpyxl.load_workbook(output)
-	assert workbook.sheetnames == ['Summary', 'Previously Offered', 'BIOL', 'Source Data']
+	assert workbook.sheetnames == ['Summary', 'Offering Changes', 'Previously Offered', 'BIOL', 'Source Data']
 	assert workbook.active.title == 'Summary'
 	sheet = workbook['BIOL']
 	first_column, header_row, last_column, last_row = openpyxl.utils.range_boundaries(sheet.auto_filter.ref)
@@ -166,15 +166,26 @@ def test_workbook_reports_format_and_campus_changes_independently(tmp_path: path
 		output, list(term_rows), stamps, rows, ['BIOL', 'CHEM', 'PHYS'],
 	)
 	workbook = openpyxl.load_workbook(output)
-	summary = list(workbook['Summary'].values)
-	metrics = {name: values[:4] for name, *values in summary}
+	summary = workbook['Summary']
+	assert summary.auto_filter.ref == summary.dimensions
+	header, *totals = summary.values
+	assert header == ('Metric', 'BIOL', 'CHEM', 'PHYS', 'Total')
+	assert all(isinstance(value, int) for row in totals for value in row[1:])
+	metrics = {name: values for name, *values in totals}
 	assert metrics['Fall 2027 sections'] == [1, 2, 0, 3]
-	assert metrics['Historical sections not scheduled'] == [3, 0, 0, 3]
-	assert metrics['Previously offered courses'] == [1, 0, 0, 1]
+	assert metrics['Draft sections also offered in Fall 2026'] == [1, 1, 0, 2]
+	assert metrics['Draft sections back after skipping Fall 2026'] == [0, 0, 0, 0]
+	assert metrics['Draft sections with no prior offering in this comparison'] == [0, 1, 0, 1]
+	assert metrics['Previously offered sections absent from draft'] == [3, 0, 0, 3]
+	assert metrics['Previously offered courses with zero draft sections'] == [1, 0, 0, 1]
 	assert metrics['Courses with format changes'] == [1, 0, 0, 1]
+	review = workbook['Offering Changes']
+	assert review.auto_filter.ref == review.dimensions
+	header, *changes = review.values
+	assert header[:3] == ('Subject', 'Course number', 'Title')
 	assert ('BIOL', '456', 'BIOL 456 Title', 'Fall 2025', 'Fall 2026', 'Remote -> Online', None, None,
-		'1 (17) -> 1 (98)') in summary
-	chem_changes = [values[3:] for values in summary if values[:2] == ('CHEM', '240')]
+		'1 (17) -> 1 (98)') in changes
+	chem_changes = [values[3:] for values in changes if values[:2] == ('CHEM', '240')]
 	assert chem_changes == [
 		('Fall 2026', 'Fall 2027', None, 'Chicago', 'Course not scheduled', '1 (01) -> 0'),
 		('Fall 2026', 'Fall 2027', None, 'Schaumburg', 'Added', '0 -> 2 (01, 02)'),
