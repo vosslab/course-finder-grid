@@ -4,6 +4,10 @@
 
 ### Additions and New Features
 
+- Added the semester comparison command and its approved plan, offline checks, and execution
+  ledger. The Excel list aligns full section labels across terms, reports missing and returning
+  offerings and complete meeting changes, and preserves existing output on failure. Documented
+  command use, collapsed details, target section counts, and accessible status-cell colors.
 - Added YAML-configured email reports with independent schedules, recipients, terms, and optional
   Banner CRN lists. The science report can track Spring and Fall 2027 in the same `cfmail` session.
 - Added per-report baselines and labeled workbook attachments so reports with overlapping courses
@@ -19,6 +23,9 @@
 
 ### Fixes and Maintenance
 
+- Routed semester comparison through its launcher, fixed the history to the previous two
+  matching semesters, and added comma-separated subject selection with `-s`. Updated the
+  workflow and workbook references and made the workbook tests check logical columns.
 - Recognized Banner labels with letter-suffixed course numbers and alphabetic section codes,
   such as `ALH 342A-NMH`. Timed sections retain those labels in the grid.
 - Wrapped 23 course-scheduling source lines to meet the 120-character line limit.

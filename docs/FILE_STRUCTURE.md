@@ -44,8 +44,8 @@ course-finder-grid/
 
 ### course_scheduling/
 
-The package contains application code. Command-line parsing and orchestration
-live in `cs_cli.py` and `report_cli.py`.
+The package contains application code. The CSV grid, email report, and semester comparison
+commands use `cs_cli.py`, `report_cli.py`, and `comparison_cli.py`, respectively.
 
 ```text
 course_scheduling/
@@ -70,6 +70,9 @@ course_scheduling/
 +- schedule_analysis_tables.py  # policy-audit table writers (common-hour, time-blocks)
 +- cs_cli.py                    # CSV grid command and shared filter arguments
 +- report_cli.py                # email report command and scheduler dispatch
++- comparison_cli.py            # comparison arguments and Course Finder loading
++- semester_comparison.py       # section availability and meeting changes across terms
++- comparison_writer.py         # sortable List workbook with collapsed details
 +- output_naming.py             # descriptive xlsx filename builder from FilterSpec
 +- term_code.py                 # Banner term code -> human label (e.g. 202710 -> Fall_2026)
 +- change_detect.py             # per-subject change detection; pure diff seam + download path
@@ -91,6 +94,7 @@ Application entry points run directly or via `source source_me.sh && python3`.
 ```text
 launchers/
 +- build_grid_from_csv.py    # grid from draft-schedule CSV; full filter set
++- build_semester_comparison.py # compare the same semester across three years
 +- email_schedule_report.py  # one-shot or looping change-detection report
 +- run_email_scheduler.sh    # restart an unexpectedly exited loop daemon
 ```
@@ -108,6 +112,9 @@ tests/
 +- test_full_report_integration.py  # integration: change-detect + email pipeline
 +- test_full_course_memory.py       # full-section memory unit tests
 +- test_banner_http.py              # transient Course Finder recovery tests
++- test_semester_comparison_cli.py  # comparison source validation and CLI tests
++- test_semester_comparison.py      # section identity, availability, and meeting changes
++- test_comparison_writer.py        # workbook readback and atomic save
 +- test_email_report.py             # partial-report email wording
 +- test_email_sender.py             # reject recipients outside the mail allowlist
 +- test_change_summary_titles.py    # user-visible course-title rendering
@@ -200,7 +207,7 @@ All generated artifacts are gitignored and live outside `course_scheduling/`.
 | `build/swift_module_cache/` | Swift compiler module cache for helper builds |
 | `cache/` | Per-subject CSV snapshots; `full_course_memory.yaml` (durable full-section memory) |
 | `logs/` | Rotating `email_schedule_report.log` plus up to three numbered backups |
-| `output/` | Merged term workbook (`<term>-merged-grid.xlsx`), per-tab grid xlsx files, audit tables |
+| `output/` | Merged term workbooks, semester comparison workbooks, per-tab grids, and audit tables |
 | `classic/` | Local reference workbooks for manual comparison (not committed) |
 
 ## Documentation map

@@ -119,6 +119,17 @@ above with worksheet name `raw_data` before merge-time renaming.
 The CSV command writes one schedule workbook to `-o`, or to a filter-derived
 filename in the current directory when `-o` is omitted.
 
+### Semester comparison workbook
+
+The comparison command writes `output/<term_label>_schedule_comparison-<YYYY_MM_DD>.xlsx`
+by default. The single `List` sheet has source term codes and UTC retrieval times above
+a filterable table with one row per section. The visible columns show the course label,
+title, availability, schedule change, and meeting ranges for the three semesters.
+
+One collapsed column group holds the source fields, target section count, latest prior offering,
+and target first start. First start is stored as an Excel time. Availability and schedule
+change highlights apply to the status cells. See [REPO_COLOR_PALETTE.md](REPO_COLOR_PALETTE.md).
+
 ### Retained audit outputs
 
 The HTML workflow retains these files in `output/`:

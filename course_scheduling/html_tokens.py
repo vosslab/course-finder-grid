@@ -22,21 +22,24 @@ MEETING_RE = re.compile(r'(?P<days>(?:\b(?:M|TU|T|W|TH|R|F|SA|SU|S)\b\s*)+)\s+'
 
 #============================================
 
-def normalize_day_token(token: str) -> str:
+def normalize_day_token(token: str, *, distinct_sunday: bool = False) -> str:
 	"""
 	Normalize a raw day abbreviation token to a canonical single character.
 
 	Args:
 		token: Raw day abbreviation, e.g. "TU", "TH", "SA".
+		distinct_sunday: Preserve SU as U instead of the legacy S.
 
 	Returns:
-		Canonical day code: M, T, W, R, F, or S.
+		Canonical day code: M, T, W, R, F, S, or U for Sunday in distinct mode.
 	"""
 	token = token.upper()
 	if token in ("TU", "T"):
 		return "T"
 	if token in ("TH", "R"):
 		return "R"
+	if token == "SU" and distinct_sunday:
+		return "U"
 	if token in ("SA", "SU", "S"):
 		return "S"
 	return token
@@ -54,7 +57,7 @@ def parse_html_time(time_text: str) -> datetime.time:
 	Returns:
 		Parsed time object.
 	"""
-	cleaned = " ".join(time_text.split())
+	cleaned = re.sub(r"\s*([AP]M)$", r" \1", " ".join(time_text.split()))
 	return datetime.datetime.strptime(cleaned, "%I:%M %p").time()
 
 
@@ -138,12 +141,13 @@ def find_first_data_value_element(
 
 #============================================
 
-def parse_meeting_blocks(when_text: str) -> list:
+def parse_meeting_blocks(when_text: str, *, distinct_sunday: bool = False) -> list:
 	"""
 	Parse a When/Where text string into a list of meeting block dicts.
 
 	Args:
 		when_text: Raw When/Where text from a course box.
+		distinct_sunday: Preserve Sunday as U instead of the legacy S.
 
 	Returns:
 		List of dicts with keys Days, Start, End, Room.
@@ -154,9 +158,14 @@ def parse_meeting_blocks(when_text: str) -> list:
 		days_tokens = DAY_TOKEN_RE.findall(match.group("days"))
 		days = []
 		for token in days_tokens:
-			day = normalize_day_token(token)
+			day = normalize_day_token(token, distinct_sunday=distinct_sunday)
 			if day not in days:
 				days.append(day)
+		# Malformed clocks remain raw data for callers to flag for review.
+		clock_parts = [re.findall(r"\d+", match.group(key)) for key in ("start", "end")]
+		if any(not (1 <= int(hour) <= 12 and 0 <= int(minute) <= 59)
+			for hour, minute in clock_parts):
+			continue
 		start_time = parse_html_time(match.group("start"))
 		end_time = parse_html_time(match.group("end"))
 		if start_time and end_time and days:

@@ -7,6 +7,7 @@ for the `course_scheduling` package and its entry-point scripts.
 
 The repo generates color-coded weekly schedule grids as Excel workbooks from two
 source types: live Banner Course Finder HTML pages and draft-schedule CSV exports.
+A semester comparison workbook aligns Course Finder sections across three years.
 A separate email path detects enrollment changes between runs and sends reports via
 Mail.app.
 
@@ -24,14 +25,16 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
 | [test_email_permission.py](../test_email_permission.py) | Send the CourseFinderMailer permission and delivery test |
 | [build_course_finder_mailer.sh](../build_course_finder_mailer.sh) | Build and locally sign the native Mail.app helper |
 | [launchers/build_grid_from_csv.py](../launchers/build_grid_from_csv.py) | One-off grid from a CSV export; accepts full filter set |
+| [launchers/build_semester_comparison.py](../launchers/build_semester_comparison.py) | Compare the target semester with the same semester in the previous two years |
 | [launchers/email_schedule_report.py](../launchers/email_schedule_report.py) | One-shot or looping change-detection report; sends email via Mail.app |
 | [run_email_tmux.sh](../run_email_tmux.sh) | Starts the email daemon in a named tmux session |
 
 ### Command and argument layer
 
-- [course_scheduling/cs_cli.py](../course_scheduling/cs_cli.py): shared `argparse` flag definitions
-  (`add_common_filters`, `add_subject_flags`, `build_filter_spec`); the only module in the package
-  that imports `argparse`.
+- [course_scheduling/cs_cli.py](../course_scheduling/cs_cli.py): CSV grid command and shared
+  course-filter flags.
+- [course_scheduling/comparison_cli.py](../course_scheduling/comparison_cli.py): validates
+  comparison arguments, loads Course Finder raw rows for three terms, and runs the workbook writer.
 - [course_scheduling/course_filter.py](../course_scheduling/course_filter.py): `FilterSpec` dataclass
   (subjects, campus, levels, number series, lab_only) and `evaluate_class_inclusion` predicate.
 
@@ -87,6 +90,13 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
   writers for the raw parsed table and lab-filter debug rows; supports auditing of the parse/filter stage.
 - [course_scheduling/schedule_analysis_tables.py](../course_scheduling/schedule_analysis_tables.py): xlsx
   writers for two policy-audit tables (common-hour overlaps and off-block starts).
+
+### Semester comparison
+
+- [course_scheduling/semester_comparison.py](../course_scheduling/semester_comparison.py): aligns
+  raw rows by section label before cross-list merging and compares availability and meeting blocks.
+- [course_scheduling/comparison_writer.py](../course_scheduling/comparison_writer.py): writes
+  the sortable `List` with collapsed details and replaces the output file after a successful save.
 
 ### Change detection and email path
 
@@ -204,6 +214,13 @@ launchers/build_grid_from_csv.py
   |
   <output>.xlsx
 ```
+
+### Semester comparison path
+
+`launchers/build_semester_comparison.py` delegates to `comparison_cli`. The command fetches
+each term and subject through Course Finder, validates the result, and takes the raw rows
+from `banner_parser`. The comparison model aligns those rows across the three terms.
+`comparison_writer` publishes the workbook once all terms have been processed.
 
 ### Email change-detection path
 

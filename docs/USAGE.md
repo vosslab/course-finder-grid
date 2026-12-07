@@ -26,6 +26,53 @@ subject-agnostic. This command applies the standard grid presets and includes on
 with course data. For custom campus, level, or course-number filtering, use
 `launchers/build_grid_from_csv.py`.
 
+### Semester schedule comparison
+
+Compare Fall 2027 with Fall 2025 and Fall 2026 in one Excel list:
+
+```bash
+source source_me.sh && python3 launchers/build_semester_comparison.py -t 202810
+```
+
+The default subjects are `BIOL`, `PHYS`, `CHEM`, and `BCHM`. The command compares the same
+semester in the previous two years and writes
+`output/Fall_2027_schedule_comparison-YYYY_MM_DD.xlsx`, using the run date.
+Use `-s` to select a comma-separated list of subjects. Add `-o` for a custom output path.
+
+```bash
+source source_me.sh && python3 launchers/build_semester_comparison.py -t 202810 \
+    -s BIOL,BCHM,CHEM -o output/science_comparison.xlsx
+```
+
+Specifying `-s` or `--subject` replaces the default subject set. You can also repeat the flag.
+The three semesters appear in chronological order. Term codes use six digits ending in
+`10`, `20`, or `30`. Use uppercase subject codes. The command validates downloaded terms,
+subjects, and section labels.
+A download, validation, or save failure preserves any existing workbook at the output path.
+
+Read the `List` sheet's Course, Title, Availability, Schedule change, and per-term meeting
+ranges first. Source term codes and UTC retrieval stamps appear above the table. Expand the
+single collapsed column group with Excel's **+** outline control to see subject, full course
+number, section, target section count, latest prior offering, first start time, and each term's
+reported campus, raw enrollment/capacity, instructor, and When/Where text.
+
+The target section count includes every downloaded target section of that subject and full
+course number, including sections outside the displayed meeting pattern. For example, if
+`BIOL 201-01` is absent but `BIOL 201-02` exists in the target term, the first row is
+`Missing section` and its target course count is at least one. If no target section of
+`BIOL 201` exists, it is `Missing course`.
+
+Availability also identifies `Added` sections with no comparison-term offering, `Returning`
+sections that reappear after skipping the latest comparison, and `Continuing` sections.
+Schedule changes compare every day/start/end meeting block, including distinct Saturday and
+Sunday meetings, regardless of room or block order. Absent offerings and Online/TBA meetings
+are explicit. `Review required` flags a schedule that needs inspection.
+
+Only the individual status cells receive highlights: pale red for missing courses, pale yellow
+for missing sections, and pale orange for changed schedules. Labels carry the same meaning
+without color. `Not applicable`, `Unchanged`, and `Review required` remain plain. See
+[REPO_COLOR_PALETTE.md](REPO_COLOR_PALETTE.md) for the exact palette assignments.
+
 ### CSV workflow (build grid from a draft-schedule CSV)
 
 Build a schedule grid from a CSV enrollment export without downloading

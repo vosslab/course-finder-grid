@@ -1,8 +1,8 @@
 # Course Schedule Email Reporter
 
-Build color-coded Excel course grids from Banner listings and monitor enrollment
-changes by email. It helps Roosevelt schedule planning turn term data into a
-time-slot workbook and focused reports.
+Faculty can build Excel schedule grids from Roosevelt Course Finder, compare
+section offerings and meeting times across years, and monitor enrollment
+changes by email.
 
 ## Planning workbook
 
