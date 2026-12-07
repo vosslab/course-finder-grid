@@ -123,13 +123,14 @@ filename in the current directory when `-o` is omitted.
 
 [launchers/build_semester_comparison.py](../launchers/build_semester_comparison.py) writes
 `output/<term_label>_schedule_comparison-<YYYY_MM_DD>.xlsx` by default. The workbook opens on
-`Summary`, which shows subject totals and dated changes in delivery, campus, and section codes.
+`Summary`, which shows subject totals, independent campus availability, and dated changes in
+delivery and section codes.
 `Previously Offered` has one row per historical course with no target sections. It includes
 numeric term section counts and the latest available term's enrollment and capacity totals.
 `Source Data` holds the Banner source link, term codes, and UTC retrieval times.
 
-Each subject tab has one filterable row per exact section. Visible columns show the label,
-title, availability, schedule change, and meeting ranges for the three terms. A collapsed
+Each subject tab has one filterable row per exact section. Visible columns show the course number,
+section code, title, availability, schedule change, and meeting ranges for the three terms. A collapsed
 group holds source fields, target section count, latest prior offering, and target first start
 as an Excel time. Status highlights apply to individual cells. The command replaces a report
 only after all inputs validate and the workbook saves. See [REPO_COLOR_PALETTE.md](REPO_COLOR_PALETTE.md).

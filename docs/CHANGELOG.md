@@ -19,6 +19,10 @@
   tabs. The summary counts courses and sections separately and dates observed changes in
   delivery, campus, and section codes. The historical tab shows prior counts and enrollment.
   Section tabs use neutral availability labels and retain exact section codes and status colors.
+- Split the comparison's combined course column into filterable identifiers. Full course numbers,
+  section codes, and titles appear separately, with subject filters in the cross-subject tables.
+- Report campus additions and absences on separate comparison rows and compare formats within
+  each campus. Campus availability uses confirmed location evidence from Course Finder.
 - Approved two additional faculty recipients for schedule reports. Configured separate health
   sciences and biology plus health sciences workbooks for Spring and Fall 2027, with each workbook
   routed to its assigned recipient.

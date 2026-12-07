@@ -34,7 +34,7 @@ Fall 2027 lower-undergraduate grid excerpt showing morning and early afternoon s
 
 Illustrative comparison summary showing course and section totals and dated course changes.
 
-![Semester comparison summary with subject totals and course format, campus, and section-code changes](docs/screenshots/semester_comparison.webp)
+![Semester comparison summary with subject totals, format changes, and independent campus availability](docs/screenshots/semester_comparison.webp)
 <!-- screenshots:end -->
 
 ## Compare a semester

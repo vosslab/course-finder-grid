@@ -88,12 +88,11 @@ def _write_subject(
 	rows: list[course_scheduling.semester_comparison.SectionComparison],
 ) -> None:
 	"""Write one subject's exact sections and collapsible Banner details."""
-	headers = ['Course', 'Title', 'Availability', 'Schedule change']
+	headers = ['Course number', 'Section code', 'Title', 'Availability', 'Schedule change']
 	headers.extend(_term_label(term) for term in terms)
 	visible_count = len(headers)
 	headers.extend([
-		'Subject', 'Course number', 'Section code', 'Target sections',
-		'Last offered', 'Target first start',
+		'Subject', 'Target sections', 'Last offered', 'Target first start',
 	])
 	for term in terms:
 		headers.extend(f'{_term_label(term)} {field}' for field in (
@@ -103,8 +102,8 @@ def _write_subject(
 	body = []
 	for comparison in rows:
 		values = [
-			comparison.label, comparison.title, comparison.availability,
-			comparison.schedule_change,
+			comparison.course_number, comparison.section, comparison.title,
+			comparison.availability, comparison.schedule_change,
 		]
 		for term in terms:
 			offering = comparison.offerings.get(term)
@@ -113,8 +112,7 @@ def _write_subject(
 		if comparison.last_offered is not None:
 			last_offered = f'{comparison.last_offered} - {_term_label(comparison.last_offered)}'
 		values.extend([
-			comparison.subject, comparison.course_number, comparison.section,
-			comparison.target_section_count, last_offered, comparison.target_first_start,
+			comparison.subject, comparison.target_section_count, last_offered, comparison.target_first_start,
 		])
 		for term in terms:
 			offering = comparison.offerings.get(term)
@@ -125,16 +123,16 @@ def _write_subject(
 					offering.delivery, offering.campus, offering.enrollment, offering.instructor, offering.when_where,
 				])
 		body.append(values)
-	_write_table(sheet, headers, body, [18, 28, 24, 25] + [27] * len(terms))
+	_write_table(sheet, headers, body, [16, 14, 28, 24, 25] + [27] * len(terms))
 	for row_number, comparison in enumerate(rows, start=2):
 		if comparison.availability in AVAILABILITY_COLORS:
-			sheet.cell(row_number, 3).fill = openpyxl.styles.PatternFill(
+			sheet.cell(row_number, 4).fill = openpyxl.styles.PatternFill(
 				fill_type='solid', fgColor=AVAILABILITY_COLORS[comparison.availability],
 			)
 		if comparison.schedule_change not in PLAIN_SCHEDULE_STATES:
-			sheet.cell(row_number, 4).fill = openpyxl.styles.PatternFill(fill_type='solid', fgColor='FFECCC')
+			sheet.cell(row_number, 5).fill = openpyxl.styles.PatternFill(fill_type='solid', fgColor='FFECCC')
 
-	sheet.freeze_panes = 'C2'
+	sheet.freeze_panes = 'D2'
 	last_column = openpyxl.utils.get_column_letter(len(headers))
 	first_detail = openpyxl.utils.get_column_letter(visible_count + 1)
 	sheet.column_dimensions.group(first_detail, last_column, outline_level=1, hidden=True)
@@ -174,7 +172,6 @@ def _write_overview(
 		subject_counts = counts[subject]
 		for term in offerings:
 			subject_counts[f'{term} courses'] += 1
-		course = f'{subject} {number}'
 		latest = max(offerings)
 		title = next(iter(offerings[latest].values())).title
 		if target not in offerings:
@@ -184,14 +181,14 @@ def _write_overview(
 			enrolled = capacity = None
 			if all(pair[0] is not None for pair in pairs):
 				enrolled, capacity = map(sum, zip(*pairs))
-			historical.append([course, title, _term_label(latest),
+			historical.append([subject, number, title, _term_label(latest),
 				*(len(offerings.get(term, {})) for term in terms), enrolled, capacity])
 			continue
 		changes = course_scheduling.semester_comparison.course_changes(offerings)
 		subject_counts['Courses with format changes'] += any(change.delivery for change in changes)
 		for change in changes:
-			review.append([f'{course}\n{title}', _term_label(change.before), _term_label(change.after),
-				change.delivery, change.campuses, change.sections])
+			review.append([subject, number, title, _term_label(change.before), _term_label(change.after),
+				change.delivery, change.campus, change.campus_availability, change.sections])
 
 	metrics = [(f'{term} {unit}', f'{_term_label(term)} {unit}')
 		for term in terms for unit in ('courses', 'sections')]
@@ -202,7 +199,8 @@ def _write_overview(
 	))
 	totals = [[label, *(counts[subject][key] for subject in subjects),
 		sum(counts[subject][key] for subject in subjects)] for key, label in metrics]
-	summary_widths = [38] + [22] * max(5, len(subjects) + 1)
+	summary_widths = [38, 16, 30, 15, 15, 23, 16, 22, 29]
+	summary_widths.extend([15] * (len(subjects) + 2 - len(summary_widths)))
 	_write_row(summary, 1, [f'{_term_label(target)} schedule comparison'], bold=True)
 	_write_table(summary, ['Metric', *subjects, 'Total'], totals, summary_widths, header_row=3)
 	centered = openpyxl.styles.Alignment(horizontal='center', vertical='top', wrap_text=True)
@@ -211,13 +209,15 @@ def _write_overview(
 			cell.alignment = centered
 	review_header = len(metrics) + 6
 	_write_row(summary, review_header - 1, ['Changes across observed offerings'], bold=True)
-	_write_table(summary, ['Course', 'From', 'To', 'Format', 'Campus', 'Section codes'],
-		review, summary_widths, header_row=review_header)
+	_write_table(summary, [
+		'Subject', 'Course number', 'Title', 'From', 'To', 'Format', 'Campus', 'Campus availability', 'Section codes',
+	], review, summary_widths, header_row=review_header)
 	summary.freeze_panes = 'A2'
 	_write_table(previously_offered,
-		['Course', 'Title', 'Last offered', *(_term_label(term) for term in terms), 'Last enrolled', 'Last capacity'],
-		historical, [18, 36, 16] + [15] * len(terms) + [16, 16])
-	previously_offered.freeze_panes = 'C2'
+		['Subject', 'Course number', 'Title', 'Last offered',
+			*(_term_label(term) for term in terms), 'Last enrolled', 'Last capacity'],
+		historical, [12, 16, 36, 16] + [15] * len(terms) + [16, 16])
+	previously_offered.freeze_panes = 'D2'
 
 
 #============================================

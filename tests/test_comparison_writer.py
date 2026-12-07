@@ -52,16 +52,17 @@ def test_workbook_roundtrip_preserves_source_and_expandable_details(tmp_path: pa
 	assert source['B1'].hyperlink.target.endswith('bwskzenr.P_CourseFinder')
 	assert ('202620', 'Spring 2026', '2026-12-07 14:00:00') in list(source.values)
 	visible_headers = [
-		'Course', 'Title', 'Availability', 'Schedule change',
+		'Course number', 'Section code', 'Title', 'Availability', 'Schedule change',
 		'Spring 2026', 'Summer 2026', 'Spring 2027',
 	]
 	headers = [cell.value for cell in sheet[header_row]]
 	assert headers[:len(visible_headers)] == visible_headers
-	assert sheet.freeze_panes == f'C{header_row + 1}'
+	assert sheet.freeze_panes == f'D{header_row + 1}'
 	cells = dict(zip(headers, sheet[header_row + 1]))
 	assert cells['Summer 2026'].value == 'Absent'
 	assert cells['Course number'].value == '301A'
 	assert cells['Section code'].value == '01'
+	assert cells['Course number'].data_type == cells['Section code'].data_type == 's'
 	assert cells['Last offered'].value == '202620 - Spring 2026'
 	assert cells['Target first start'].value == datetime.time(9)
 	assert cells['Spring 2026 Campus'].value is None
@@ -126,8 +127,8 @@ def test_only_status_cells_receive_palette_highlights(tmp_path: pathlib.Path) ->
 
 
 #============================================
-def test_workbook_shows_course_changes_without_pairing_sections(tmp_path: pathlib.Path) -> None:
-	"""A course can change delivery or section count and still be offered in the draft."""
+def test_workbook_reports_format_and_campus_changes_independently(tmp_path: pathlib.Path) -> None:
+	"""The same course can change format, and each campus has its own availability."""
 	def row(label: str, when_where: str, attributes: str = '', enrollment: str = '12 / 20') -> dict:
 		"""Represent a Banner section before comparison."""
 		subject, number_section = label.split()
@@ -147,12 +148,12 @@ def test_workbook_shows_course_changes_without_pairing_sections(tmp_path: pathli
 			row('BIOL 456-98', 'Online Course', 'Online'),
 			row('BIOL 330-01', 'TBA', enrollment='17 / 20'),
 			row('BIOL 330-02', 'TBA', enrollment='3 / 12'),
-			row('CHEM 240-01', 'M 9:00 AM - 10:00 AM / SCH 612', 'Face to Face'),
+			row('CHEM 240-01', 'M 9:00 AM - 10:00 AM / WB 1214', 'Face to Face'),
 		],
 		'202810': [
 			row('BIOL 456-98', 'Online Course', 'Online'),
-			row('CHEM 240-01', 'M 10:00 AM - 11:00 AM / WB 1214', 'Face to Face'),
-			row('CHEM 240-02', 'TBA'),
+			row('CHEM 240-01', 'M 10:00 AM - 11:00 AM / SCH 612', 'Hybrid Course'),
+			row('CHEM 240-02', 'W 10:00 AM - 11:00 AM / SCH 612', 'Hybrid Course'),
 		],
 	}
 	rows = course_scheduling.semester_comparison.compare_sections('202810', term_rows)
@@ -166,16 +167,20 @@ def test_workbook_shows_course_changes_without_pairing_sections(tmp_path: pathli
 	)
 	workbook = openpyxl.load_workbook(output)
 	summary = list(workbook['Summary'].values)
-	assert ('Fall 2027 sections', 1, 2, 0, 3, None) in summary
-	assert ('Historical sections not scheduled', 3, 0, 0, 3, None) in summary
-	assert ('Previously offered courses', 1, 0, 0, 1, None) in summary
-	assert ('Courses with format changes', 1, 0, 0, 1, None) in summary
-	assert ('BIOL 456\nBIOL 456 Title', 'Fall 2025', 'Fall 2026', 'Remote -> Online', None,
+	metrics = {name: values[:4] for name, *values in summary}
+	assert metrics['Fall 2027 sections'] == [1, 2, 0, 3]
+	assert metrics['Historical sections not scheduled'] == [3, 0, 0, 3]
+	assert metrics['Previously offered courses'] == [1, 0, 0, 1]
+	assert metrics['Courses with format changes'] == [1, 0, 0, 1]
+	assert ('BIOL', '456', 'BIOL 456 Title', 'Fall 2025', 'Fall 2026', 'Remote -> Online', None, None,
 		'1 (17) -> 1 (98)') in summary
-	assert ('CHEM 240\nCHEM 240 Title', 'Fall 2026', 'Fall 2027', None, 'Schaumburg -> Chicago',
-		'1 (01) -> 2 (01, 02)') in summary
+	chem_changes = [values[3:] for values in summary if values[:2] == ('CHEM', '240')]
+	assert chem_changes == [
+		('Fall 2026', 'Fall 2027', None, 'Chicago', 'Course not scheduled', '1 (01) -> 0'),
+		('Fall 2026', 'Fall 2027', None, 'Schaumburg', 'Added', '0 -> 2 (01, 02)'),
+	]
 	previously_offered = list(workbook['Previously Offered'].values)
-	assert previously_offered[1:] == [('BIOL 330', 'BIOL 330 Title', 'Fall 2026', 1, 2, 0, 20, 32)]
+	assert previously_offered[1:] == [('BIOL', '330', 'BIOL 330 Title', 'Fall 2026', 1, 2, 0, 20, 32)]
 	assert workbook['CHEM'].max_row == 3
 	assert workbook['PHYS'].max_row == 1
 	workbook.close()

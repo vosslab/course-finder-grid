@@ -51,19 +51,21 @@ subjects, and section labels.
 A download, validation, or save failure preserves any existing workbook at the output path.
 
 Start on **Summary** for course and section totals by subject. Below the counts, review changes
-in delivery, campus, or section codes across years in which the draft's courses were offered.
-The From and To columns identify when a change occurred. Format changes use Banner's recognized
-format attributes or explicit online or Zoom meeting text. Campus changes use named campuses
-and known room prefixes. Format comparisons require a known format for every section in
-both terms. The summary keeps section-code changes visible for review.
+across years in which the draft's courses were offered. The From and To columns date each
+change. Chicago and Schaumburg are independent offerings. For example, the same course can be
+`Course not scheduled` in Chicago and `Added` in Schaumburg on separate rows. Campus availability
+uses named campuses and known room prefixes. Unresolved locations can prevent a campus
+availability classification. Format comparisons use known Banner formats and compare
+offerings at the same campus or courses with a change to or from unlocated delivery.
 
 **Previously Offered** lists each course with at least one historical offering and zero draft
 sections. It shows section counts by term, the latest prior term, and the total enrolled and
 capacity for that term when every section has usable counts.
 
-Use a subject tab to sort and filter individual sections. The visible columns show the course,
-title, availability, schedule change, and per-term meeting ranges. Expand the collapsed group
-with Excel's **+** outline control for full identifiers, target course section count, latest
+On a subject tab, filter by course number, section code, or title independently. Course numbers
+retain suffixes such as `342A`, and section codes retain leading zeros such as `01A`. Summary's
+change list and Previously Offered also have separate subject, course number, and title filters.
+Expand the collapsed group with Excel's **+** outline control for target section count, latest
 prior term, first start, and each term's format, campus, enrollment, instructor, and When/Where
 text. **Source Data** contains the Course Finder link, Banner term codes, and UTC retrieval times.
 

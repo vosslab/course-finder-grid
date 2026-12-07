@@ -50,12 +50,13 @@ class SectionComparison:
 
 @dataclasses.dataclass
 class CourseChange:
-	"""Evidence from two observed offerings of the same course."""
+	"""A change within a course or at one campus across two offerings."""
 
 	before: str
 	after: str
 	delivery: str | None
-	campuses: str | None
+	campus: str | None
+	campus_availability: str | None
 	sections: str | None
 
 
@@ -76,40 +77,63 @@ def instructional_format(attributes: str, when_where: str) -> str | None:
 
 
 #============================================
-def known_campuses(offerings: dict[str, SectionOffering]) -> set[str]:
-	"""Collect named campuses and those indicated by known room prefixes."""
-	campuses = set()
-	for offering in offerings.values():
+def sections_by_campus(offerings: dict[str, SectionOffering]) -> dict[str | None, dict[str, SectionOffering]]:
+	"""Group by confirmed campus, with remote and unresolved sections under None."""
+	groups = collections.defaultdict(dict)
+	for code, offering in offerings.items():
 		location = offering.when_where.upper()
+		campuses = []
 		if re.search(r"\bSCHAUMBURG\b|/\s*SCH\b", location):
-			campuses.add("Schaumburg")
+			campuses.append("Schaumburg")
 		if re.search(r"\bCHICAGO\b|/\s*(?:WB|AUD)\b", location):
-			campuses.add("Chicago")
-	return campuses
+			campuses.append("Chicago")
+		for campus in campuses or [None]:
+			groups[campus][code] = offering
+	return groups
+
+
+#============================================
+def section_codes(offerings: dict[str, SectionOffering]) -> str:
+	"""Show the count and exact section codes for one offering."""
+	if not offerings:
+		return '0'
+	return f"{len(offerings)} ({', '.join(sorted(offerings))})"
 
 
 #============================================
 def course_changes(offerings: dict[str, dict[str, SectionOffering]]) -> list[CourseChange]:
-	"""Describe format, campus, and code changes across observed course offerings."""
+	"""Report campus availability and compare like offerings for format and section changes."""
 	changes = []
 	for before, after in itertools.pairwise(sorted(offerings)):
-		old = offerings[before]
-		new = offerings[after]
-		old_formats = {item.delivery for item in old.values()}
-		new_formats = {item.delivery for item in new.values()}
-		delivery = None
-		if None not in old_formats | new_formats and old_formats != new_formats:
-			delivery = f"{', '.join(sorted(old_formats))} -> {', '.join(sorted(new_formats))}"
-		old_campuses = known_campuses(old)
-		new_campuses = known_campuses(new)
-		campuses = None
-		if old_campuses and new_campuses and old_campuses != new_campuses:
-			campuses = f"{', '.join(sorted(old_campuses))} -> {', '.join(sorted(new_campuses))}"
-		sections = None
-		if old.keys() != new.keys():
-			sections = f"{len(old)} ({', '.join(sorted(old))}) -> {len(new)} ({', '.join(sorted(new))})"
-		if delivery or campuses or sections:
-			changes.append(CourseChange(before, after, delivery, campuses, sections))
+		old_groups = sections_by_campus(offerings[before])
+		new_groups = sections_by_campus(offerings[after])
+		campuses = old_groups.keys() ^ new_groups.keys()
+		for campus in sorted(campuses - {None}):
+			old = old_groups.get(campus, {})
+			new = new_groups.get(campus, {})
+			absent_groups = new_groups if old else old_groups
+			if any(item.delivery not in ('Online', 'Remote') for item in absent_groups.get(None, {}).values()):
+				continue
+			status = COURSE_NOT_SCHEDULED if old else 'Added'
+			sections = f"{section_codes(old)} -> {section_codes(new)}"
+			changes.append(CourseChange(before, after, None, campus, status, sections))
+
+		shared = sorted(old_groups.keys() & new_groups.keys(), key=lambda campus: campus or '')
+		pairs = [(campus, old_groups[campus], new_groups[campus]) for campus in shared]
+		# A single-campus course can also switch to or from an unlocated delivery format.
+		if not shared and len(old_groups) == len(new_groups) == 1 and None in (old_groups.keys() | new_groups.keys()):
+			pairs.append((None, offerings[before], offerings[after]))
+		for campus, old, new in pairs:
+			old_formats = {item.delivery for item in old.values()}
+			new_formats = {item.delivery for item in new.values()}
+			delivery = None
+			if None not in old_formats | new_formats and old_formats != new_formats:
+				delivery = f"{', '.join(sorted(old_formats))} -> {', '.join(sorted(new_formats))}"
+			sections = None
+			if shared and old.keys() != new.keys():
+				sections = f"{section_codes(old)} -> {section_codes(new)}"
+			if delivery or sections:
+				changes.append(CourseChange(before, after, delivery, campus, None, sections))
 	return changes
 
 
