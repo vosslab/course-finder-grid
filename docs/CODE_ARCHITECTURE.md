@@ -100,8 +100,9 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
 
 - [course_scheduling/semester_comparison.py](../course_scheduling/semester_comparison.py): aligns
   raw rows by section label before cross-list merging and compares availability and meeting blocks.
+  It also compares observed course offerings across years for delivery, campus, and section-code changes.
 - [course_scheduling/comparison_writer.py](../course_scheduling/comparison_writer.py): writes
-  the sortable `List` with collapsed details and replaces the output file after a successful save.
+  the summary, historical courses, sortable subject tabs, and source data before atomically saving.
 
 ### Change detection and email path
 

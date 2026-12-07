@@ -29,7 +29,7 @@ with course data. For custom campus, level, or course-number filtering, use
 ### Semester schedule comparison
 
 Compare a regular term with the same semester in each of the previous two years. For example,
-compare Fall 2027 with Fall 2025 and Fall 2026 in one Excel list:
+compare the Fall 2027 draft with Fall 2025 and Fall 2026:
 
 ```bash
 source source_me.sh && python3 launchers/build_semester_comparison.py -t 202810
@@ -50,17 +50,28 @@ The three semesters appear in chronological order. Term codes use six digits end
 subjects, and section labels.
 A download, validation, or save failure preserves any existing workbook at the output path.
 
-Read the `List` sheet's Course, Title, Availability, Schedule change, and per-term meeting
-ranges first. Source term codes and UTC retrieval stamps appear above the table. Expand the
-single collapsed column group with Excel's **+** outline control to see subject, full course
-number, section, target section count, latest prior offering, first start time, and each term's
-reported campus, raw enrollment/capacity, instructor, and When/Where text.
+Start on **Summary** for course and section totals by subject. Below the counts, review changes
+in delivery, campus, or section codes across years in which the draft's courses were offered.
+The From and To columns identify when a change occurred. Format changes use Banner's recognized
+format attributes or explicit online or Zoom meeting text. Campus changes use named campuses
+and known room prefixes. Format comparisons require a known format for every section in
+both terms. The summary keeps section-code changes visible for review.
+
+**Previously Offered** lists each course with at least one historical offering and zero draft
+sections. It shows section counts by term, the latest prior term, and the total enrolled and
+capacity for that term when every section has usable counts.
+
+Use a subject tab to sort and filter individual sections. The visible columns show the course,
+title, availability, schedule change, and per-term meeting ranges. Expand the collapsed group
+with Excel's **+** outline control for full identifiers, target course section count, latest
+prior term, first start, and each term's format, campus, enrollment, instructor, and When/Where
+text. **Source Data** contains the Course Finder link, Banner term codes, and UTC retrieval times.
 
 The target section count includes every downloaded target section of that subject and full
 course number, including sections outside the displayed meeting pattern. For example, if
 `BIOL 201-01` is absent but `BIOL 201-02` exists in the target term, the first row is
-`Missing section` and its target course count is at least one. If no target section of
-`BIOL 201` exists, it is `Missing course`.
+`Section not scheduled` and its target course count is at least one. If no target section of
+`BIOL 201` exists, the status is `Course not scheduled`.
 
 Availability also identifies `Added` sections with no comparison-term offering, `Returning`
 sections that reappear after skipping the latest comparison, and `Continuing` sections.
@@ -68,9 +79,9 @@ Schedule changes compare every day/start/end meeting block, including distinct S
 Sunday meetings, regardless of room or block order. Absent offerings and Online/TBA meetings
 are explicit. `Review required` flags a schedule that needs inspection.
 
-Only the individual status cells receive highlights: pale red for missing courses, pale yellow
-for missing sections, and pale orange for changed schedules. Labels carry the same meaning
-without color. `Not applicable`, `Unchanged`, and `Review required` remain plain. See
+Highlight fills appear on individual status cells. Pale red marks a course not scheduled,
+pale yellow marks a section not scheduled, and pale orange marks changed schedules. Labels
+carry the same meaning without color. `Not applicable`, `Unchanged`, and `Review required` remain plain. See
 [REPO_COLOR_PALETTE.md](REPO_COLOR_PALETTE.md) for the exact palette assignments.
 
 ### CSV workflow (build grid from a draft-schedule CSV)

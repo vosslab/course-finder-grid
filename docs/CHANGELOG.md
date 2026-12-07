@@ -15,6 +15,10 @@
 
 ### Behavior or Interface Changes
 
+- Reorganized semester comparisons into Summary, Previously Offered, subject, and Source Data
+  tabs. The summary counts courses and sections separately and dates observed changes in
+  delivery, campus, and section codes. The historical tab shows prior counts and enrollment.
+  Section tabs use neutral availability labels and retain exact section codes and status colors.
 - Approved two additional faculty recipients for schedule reports. Configured separate health
   sciences and biology plus health sciences workbooks for Spring and Fall 2027, with each workbook
   routed to its assigned recipient.
@@ -26,6 +30,7 @@
 - Pruned overlapping semester comparison, email alert, logging, and title-formatting tests.
   Removed narrow checks for malformed inputs and temporary-file cleanup. The live grid smoke
   test runs directly, so its single-test batch wrapper was removed from the test directory.
+- Updated comparison documentation and refreshed the README preview with the Summary sheet.
 - Refreshed the README, installation, usage, architecture, file map, formats, development,
   troubleshooting, and related-projects docs. Updated the unreleased 26.12 news and release
   notes. Replaced the old grid PNG with a current WebP and added an illustrative comparison

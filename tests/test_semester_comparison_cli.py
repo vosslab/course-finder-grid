@@ -126,7 +126,7 @@ def test_cli_builds_comparison_offline(
 		for subject in subjects]
 	assert capsys.readouterr().out.strip() == str(output)
 	workbook = openpyxl.load_workbook(output)
-	assert workbook.sheetnames
+	assert workbook.sheetnames == ["Summary", "Previously Offered", *subjects, "Source Data"]
 	workbook.close()
 
 

@@ -32,9 +32,9 @@ Fall 2027 lower-undergraduate grid excerpt showing morning and early afternoon s
 
 ![Color-coded Fall 2027 lower-undergraduate weekday schedule grid](docs/screenshots/grid_example.webp)
 
-Illustrative comparison workbook showing Missing course, Missing section, Returning, and Time changed.
+Illustrative comparison summary showing course and section totals and dated course changes.
 
-![Illustrative semester comparison workbook with availability and time-change states](docs/screenshots/semester_comparison.webp)
+![Semester comparison summary with subject totals and course format, campus, and section-code changes](docs/screenshots/semester_comparison.webp)
 <!-- screenshots:end -->
 
 ## Compare a semester
@@ -49,6 +49,8 @@ source source_me.sh && python3 launchers/build_semester_comparison.py \
 
 The command automatically writes a dated comparison workbook under `output/`.
 Add `-o output/science_comparison.xlsx` to choose a different workbook path.
+Start on **Summary** for counts and course changes, then use **Previously Offered**
+for courses absent from the draft or open a subject tab for section and meeting details.
 
 ## Before you start
 

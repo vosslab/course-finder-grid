@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> None:
 	rows = course_scheduling.semester_comparison.compare_sections(args.term, term_rows)
 	output_path.parent.mkdir(parents=True, exist_ok=True)
 	course_scheduling.comparison_writer.write_comparison_workbook(
-		output_path, args.terms, retrieved_at, rows,
+		output_path, args.terms, retrieved_at, rows, subjects,
 	)
 	print(output_path)
 

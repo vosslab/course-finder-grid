@@ -4,11 +4,18 @@
 import collections
 import dataclasses
 import datetime
+import itertools
 import re
 
 # local repo modules
 import course_scheduling.course_label
 import course_scheduling.html_tokens
+
+COURSE_NOT_SCHEDULED = "Course not scheduled"
+SECTION_NOT_SCHEDULED = "Section not scheduled"
+BANNER_FORMATS = {
+	"face to face": "Face to Face", "hybrid course": "Hybrid", "online": "Online", "remote": "Remote",
+}
 
 
 @dataclasses.dataclass
@@ -21,6 +28,7 @@ class SectionOffering:
 	instructor: str
 	when_where: str
 	schedule_text: str
+	delivery: str | None = None
 
 
 @dataclasses.dataclass
@@ -38,6 +46,71 @@ class SectionComparison:
 	last_offered: str | None
 	target_first_start: datetime.time | None
 	offerings: dict[str, SectionOffering]
+
+
+@dataclasses.dataclass
+class CourseChange:
+	"""Evidence from two observed offerings of the same course."""
+
+	before: str
+	after: str
+	delivery: str | None
+	campuses: str | None
+	sections: str | None
+
+
+#============================================
+def instructional_format(attributes: str, when_where: str) -> str | None:
+	"""Use Banner's format attributes, falling back to explicit online or Zoom text."""
+	formats = {
+		BANNER_FORMATS[token] for token in attributes.casefold().split(" and ")
+		if token in BANNER_FORMATS
+	}
+	if formats:
+		return " / ".join(sorted(formats))
+	if re.search(r"\bONLINE\b", when_where, re.IGNORECASE):
+		return "Online"
+	if re.search(r"/\s*ZOOM\b", when_where, re.IGNORECASE):
+		return "Remote"
+	return None
+
+
+#============================================
+def known_campuses(offerings: dict[str, SectionOffering]) -> set[str]:
+	"""Collect named campuses and those indicated by known room prefixes."""
+	campuses = set()
+	for offering in offerings.values():
+		location = offering.when_where.upper()
+		if re.search(r"\bSCHAUMBURG\b|/\s*SCH\b", location):
+			campuses.add("Schaumburg")
+		if re.search(r"\bCHICAGO\b|/\s*(?:WB|AUD)\b", location):
+			campuses.add("Chicago")
+	return campuses
+
+
+#============================================
+def course_changes(offerings: dict[str, dict[str, SectionOffering]]) -> list[CourseChange]:
+	"""Describe format, campus, and code changes across observed course offerings."""
+	changes = []
+	for before, after in itertools.pairwise(sorted(offerings)):
+		old = offerings[before]
+		new = offerings[after]
+		old_formats = {item.delivery for item in old.values()}
+		new_formats = {item.delivery for item in new.values()}
+		delivery = None
+		if None not in old_formats | new_formats and old_formats != new_formats:
+			delivery = f"{', '.join(sorted(old_formats))} -> {', '.join(sorted(new_formats))}"
+		old_campuses = known_campuses(old)
+		new_campuses = known_campuses(new)
+		campuses = None
+		if old_campuses and new_campuses and old_campuses != new_campuses:
+			campuses = f"{', '.join(sorted(old_campuses))} -> {', '.join(sorted(new_campuses))}"
+		sections = None
+		if old.keys() != new.keys():
+			sections = f"{len(old)} ({', '.join(sorted(old))}) -> {len(new)} ({', '.join(sorted(new))})"
+		if delivery or campuses or sections:
+			changes.append(CourseChange(before, after, delivery, campuses, sections))
+	return changes
 
 
 #============================================
@@ -143,7 +216,7 @@ def compare_sections(target_term: str, term_rows: dict[str, list[dict]]) -> list
 			patterns[(term, label)] = pattern
 			offerings[label][term] = SectionOffering(
 				row["Title"], row["Campus"], row["Enrolled"], row["Instructor"],
-				row["When_Where"], pattern[2],
+				row["When_Where"], pattern[2], instructional_format(row.get("Attributes", ""), row["When_Where"]),
 			)
 			if term == target_term:
 				course_counts[(subject, course_number)] += 1
@@ -155,7 +228,7 @@ def compare_sections(target_term: str, term_rows: dict[str, list[dict]]) -> list
 		last_offered = prior[-1] if prior else None
 		count = course_counts[(subject, course_number)]
 		if target_term not in section_offerings:
-			availability = "Missing section" if count else "Missing course"
+			availability = SECTION_NOT_SCHEDULED if count else COURSE_NOT_SCHEDULED
 		elif not prior:
 			availability = "Added"
 		elif history[-1] not in section_offerings:

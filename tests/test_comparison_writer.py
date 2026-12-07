@@ -40,19 +40,17 @@ def test_workbook_roundtrip_preserves_source_and_expandable_details(tmp_path: pa
 	output = tmp_path / 'comparison.xlsx'
 	terms = ['202620', '202630', '202720']
 	timestamps = {term: datetime.datetime(2026, 12, 7, 14, tzinfo=datetime.UTC) for term in terms}
-	row = make_comparison('Missing section', 'Online/TBA transition')
-	course_scheduling.comparison_writer.write_comparison_workbook(output, terms, timestamps, [row])
+	row = make_comparison('Section not scheduled', 'Online/TBA transition')
+	course_scheduling.comparison_writer.write_comparison_workbook(output, terms, timestamps, [row], ['BIOL'])
 	workbook = openpyxl.load_workbook(output)
-	assert workbook.sheetnames == ['List']
-	sheet = workbook['List']
+	assert workbook.sheetnames == ['Summary', 'Previously Offered', 'BIOL', 'Source Data']
+	assert workbook.active.title == 'Summary'
+	sheet = workbook['BIOL']
 	first_column, header_row, last_column, last_row = openpyxl.utils.range_boundaries(sheet.auto_filter.ref)
 	assert (first_column, last_column, last_row) == (1, sheet.max_column, sheet.max_row)
-	provenance = [
-		value for cells in sheet.iter_rows(max_row=header_row - 1, values_only=True) for value in cells
-	]
-	assert any(isinstance(value, str) and value.endswith('bwskzenr.P_CourseFinder') for value in provenance)
-	assert '202620 - Spring 2026' in provenance
-	assert 'Retrieved 2026-12-07 14:00:00 UTC' in provenance
+	source = workbook['Source Data']
+	assert source['B1'].hyperlink.target.endswith('bwskzenr.P_CourseFinder')
+	assert ('202620', 'Spring 2026', '2026-12-07 14:00:00') in list(source.values)
 	visible_headers = [
 		'Course', 'Title', 'Availability', 'Schedule change',
 		'Spring 2026', 'Summer 2026', 'Spring 2027',
@@ -92,8 +90,8 @@ def test_workbook_roundtrip_preserves_source_and_expandable_details(tmp_path: pa
 def test_only_status_cells_receive_palette_highlights(tmp_path: pathlib.Path) -> None:
 	"""Highlights should identify actionable statuses without coloring unrelated evidence."""
 	rows = [
-		make_comparison('Missing course', 'Not applicable'),
-		make_comparison('Missing section', 'Time changed'),
+		make_comparison('Course not scheduled', 'Not applicable'),
+		make_comparison('Section not scheduled', 'Time changed'),
 		make_comparison('Present', 'Unchanged'),
 		make_comparison('Present', 'Review required'),
 		make_comparison('Present', 'Meeting patterns changed (net +1)'),
@@ -103,10 +101,10 @@ def test_only_status_cells_receive_palette_highlights(tmp_path: pathlib.Path) ->
 	rows[0].target_first_start = None
 	output = tmp_path / 'comparison.xlsx'
 	course_scheduling.comparison_writer.write_comparison_workbook(
-		output, ['202720'], {'202720': datetime.datetime(2026, 12, 7, tzinfo=datetime.UTC)}, rows,
+		output, ['202720'], {'202720': datetime.datetime(2026, 12, 7, tzinfo=datetime.UTC)}, rows, ['BIOL'],
 	)
 	workbook = openpyxl.load_workbook(output)
-	sheet = workbook['List']
+	sheet = workbook['BIOL']
 	header_row = openpyxl.utils.range_boundaries(sheet.auto_filter.ref)[1]
 	headers = [cell.value for cell in sheet[header_row]]
 	colored = {
@@ -128,6 +126,62 @@ def test_only_status_cells_receive_palette_highlights(tmp_path: pathlib.Path) ->
 
 
 #============================================
+def test_workbook_shows_course_changes_without_pairing_sections(tmp_path: pathlib.Path) -> None:
+	"""A course can change delivery or section count and still be offered in the draft."""
+	def row(label: str, when_where: str, attributes: str = '', enrollment: str = '12 / 20') -> dict:
+		"""Represent a Banner section before comparison."""
+		subject, number_section = label.split()
+		number, section = number_section.split('-')
+		return {
+			'Label': label, 'Subject': subject, 'Course_Number': int(number), 'Section': section,
+			'Title': f'{subject} {number} Title', 'Attributes': attributes, 'When_Where': when_where,
+			'Campus': None, 'Instructor': '', 'Enrolled': enrollment,
+		}
+
+	term_rows = {
+		'202610': [
+			row('BIOL 456-17', 'SA 9:30 AM - 12:00 PM / ZOOM', 'Remote'),
+			row('BIOL 330-01', 'TBA'),
+		],
+		'202710': [
+			row('BIOL 456-98', 'Online Course', 'Online'),
+			row('BIOL 330-01', 'TBA', enrollment='17 / 20'),
+			row('BIOL 330-02', 'TBA', enrollment='3 / 12'),
+			row('CHEM 240-01', 'M 9:00 AM - 10:00 AM / SCH 612', 'Face to Face'),
+		],
+		'202810': [
+			row('BIOL 456-98', 'Online Course', 'Online'),
+			row('CHEM 240-01', 'M 10:00 AM - 11:00 AM / WB 1214', 'Face to Face'),
+			row('CHEM 240-02', 'TBA'),
+		],
+	}
+	rows = course_scheduling.semester_comparison.compare_sections('202810', term_rows)
+	assert [(item.label, item.availability, item.schedule_change) for item in rows if '456-' in item.label] == [
+		('BIOL 456-17', 'Section not scheduled', 'Not applicable'), ('BIOL 456-98', 'Continuing', 'Unchanged'),
+	]
+	output = tmp_path / 'comparison.xlsx'
+	stamps = dict.fromkeys(term_rows, datetime.datetime(2026, 12, 7, tzinfo=datetime.UTC))
+	course_scheduling.comparison_writer.write_comparison_workbook(
+		output, list(term_rows), stamps, rows, ['BIOL', 'CHEM', 'PHYS'],
+	)
+	workbook = openpyxl.load_workbook(output)
+	summary = list(workbook['Summary'].values)
+	assert ('Fall 2027 sections', 1, 2, 0, 3, None) in summary
+	assert ('Historical sections not scheduled', 3, 0, 0, 3, None) in summary
+	assert ('Previously offered courses', 1, 0, 0, 1, None) in summary
+	assert ('Courses with format changes', 1, 0, 0, 1, None) in summary
+	assert ('BIOL 456\nBIOL 456 Title', 'Fall 2025', 'Fall 2026', 'Remote -> Online', None,
+		'1 (17) -> 1 (98)') in summary
+	assert ('CHEM 240\nCHEM 240 Title', 'Fall 2026', 'Fall 2027', None, 'Schaumburg -> Chicago',
+		'1 (01) -> 2 (01, 02)') in summary
+	previously_offered = list(workbook['Previously Offered'].values)
+	assert previously_offered[1:] == [('BIOL 330', 'BIOL 330 Title', 'Fall 2026', 1, 2, 0, 20, 32)]
+	assert workbook['CHEM'].max_row == 3
+	assert workbook['PHYS'].max_row == 1
+	workbook.close()
+
+
+#============================================
 
 def test_save_failure_preserves_existing_output(
 	tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch,
@@ -144,7 +198,7 @@ def test_save_failure_preserves_existing_output(
 	with pytest.raises(OSError, match='disk full'):
 		course_scheduling.comparison_writer.write_comparison_workbook(
 			output, ['202720'],
-			{'202720': datetime.datetime(2026, 12, 7, tzinfo=datetime.UTC)}, [],
+			{'202720': datetime.datetime(2026, 12, 7, tzinfo=datetime.UTC)}, [], ['BIOL'],
 		)
 	assert output.read_bytes() == b'existing report'
 	assert list(tmp_path.iterdir()) == [output]

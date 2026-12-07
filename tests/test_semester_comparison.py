@@ -35,8 +35,8 @@ def test_exact_identity_and_availability() -> None:
 	result = {item.label: item for item in
 		course_scheduling.semester_comparison.compare_sections("202710", terms)}
 	assert {label: item.availability for label, item in result.items()} == {
-		"BIOL 301-01": "Continuing", "BIOL 301-24B": "Missing section",
-		"BIOL 301H-01": "Missing course", "BIOL 302-01": "Missing course",
+		"BIOL 301-01": "Continuing", "BIOL 301-24B": "Section not scheduled",
+		"BIOL 301H-01": "Course not scheduled", "BIOL 302-01": "Course not scheduled",
 		"BIOL 303-CODE": "Returning", "BIOL 301-02": "Added",
 	}
 	assert result["BIOL 301-24B"].target_section_count == 2

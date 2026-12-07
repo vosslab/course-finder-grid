@@ -122,15 +122,17 @@ filename in the current directory when `-o` is omitted.
 ### Semester comparison workbook
 
 [launchers/build_semester_comparison.py](../launchers/build_semester_comparison.py) writes
-`output/<term_label>_schedule_comparison-<YYYY_MM_DD>.xlsx` by default. The single `List` sheet
-has source term codes and UTC retrieval times above a filterable table with one row per
-section. The visible columns show the course label, title, availability, schedule change,
-and meeting ranges for the target semester and the same semester in the prior two years.
+`output/<term_label>_schedule_comparison-<YYYY_MM_DD>.xlsx` by default. The workbook opens on
+`Summary`, which shows subject totals and dated changes in delivery, campus, and section codes.
+`Previously Offered` has one row per historical course with no target sections. It includes
+numeric term section counts and the latest available term's enrollment and capacity totals.
+`Source Data` holds the Banner source link, term codes, and UTC retrieval times.
 
-One collapsed column group holds the source fields, target section count, latest prior offering,
-and target first start. First start is stored as an Excel time. Availability and schedule
-change highlights apply to the status cells. The command replaces a report only after
-all inputs validate and the workbook saves. See [REPO_COLOR_PALETTE.md](REPO_COLOR_PALETTE.md).
+Each subject tab has one filterable row per exact section. Visible columns show the label,
+title, availability, schedule change, and meeting ranges for the three terms. A collapsed
+group holds source fields, target section count, latest prior offering, and target first start
+as an Excel time. Status highlights apply to individual cells. The command replaces a report
+only after all inputs validate and the workbook saves. See [REPO_COLOR_PALETTE.md](REPO_COLOR_PALETTE.md).
 
 ### Retained audit outputs
 
