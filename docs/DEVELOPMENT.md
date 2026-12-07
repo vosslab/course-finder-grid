@@ -9,8 +9,8 @@ and [USAGE.md](USAGE.md) owns end-user commands and flags.
 - Run Python from the repository root through `source source_me.sh && python3`.
 - Keep runtime state out of `course_scheduling/`. Generated `cache/`, `logs/`,
   `output/`, `build/`, and `CourseFinderMailer.app/` are gitignored.
-- Keep application code in `course_scheduling/`, secondary command-line tools
-  in `tools/`, and maintainer-only helpers in `devel/`.
+- Keep application code in `course_scheduling/`, application entry points in
+  `launchers/`, standalone utilities in `tools/`, and maintainer helpers in `devel/`.
 - Use the module-level ownership and data-flow map in
   [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md) before changing a boundary.
 - Follow [PYTHON_STYLE.md](PYTHON_STYLE.md) and [PYTEST_STYLE.md](PYTEST_STYLE.md)
@@ -46,6 +46,7 @@ course data or writing output:
 ```bash
 source source_me.sh && python3 build_grids_from_html.py --help
 source source_me.sh && python3 launchers/build_grid_from_csv.py --help
+source source_me.sh && python3 launchers/build_semester_comparison.py --help
 source source_me.sh && python3 launchers/email_schedule_report.py --help
 ```
 

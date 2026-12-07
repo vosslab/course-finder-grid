@@ -142,6 +142,15 @@ existing baseline, but the supervisor logs the failure and continues into its
 scheduler loop. A failed scheduled child likewise does not permanently stop
 the supervised loop.
 
+## Comparison workbook is stale
+
+The comparison command prints the term and subject when it cannot validate a
+Course Finder response. It keeps any existing workbook at the output path.
+Check the source term codes and retrieval times above the `List` table before
+using a workbook from a previous run. Correct the reported term or subject,
+or rerun the comparison after Course Finder recovers. See [USAGE.md](USAGE.md)
+for the command and its output path.
+
 ## Grid is missing or empty
 
 Symptom: `./build_grids_from_html.py` exits zero but the workbook has no course
@@ -149,11 +158,13 @@ cells.
 
 Possible causes and fixes:
 
-- **No matching sections:** Check the `--subject` flags and active `-t TERM_CODE`.
-- **HTML was not downloaded:** Check `cache/` for HTML input, inspect the log,
-  and resolve any Banner error before rerunning.
-- **Wrong term code:** Banner term codes use six digits, for example `202710`
-  for Spring 2027. A wrong term can return an empty results page.
+- A `No courses` tab means the results contained no sections for the workbook.
+  Check the subject flags and term code.
+- For a failed download, check the HTTP error and look for `error_500.html`
+  when the server returned a response. Grid HTML intermediates live in `output/`
+  while the build runs.
+- For a wrong term code, check the six-digit code. Fall 2026 uses `202710`
+  and Spring 2027 uses `202720`.
 
 ## HTML parser has no records
 
@@ -172,21 +183,23 @@ Symptom: A script fails immediately with `FileNotFoundError`.
 
 Cause: An input path is wrong, or runtime directories have not been created.
 
-Fix: Run `./build_grids_from_html.py -t <term>` once to create `cache/` and
-`output/`, or create those directories before invoking a command that needs
-them. For a missing saved HTML input, correct the path or download it again.
+Fix: For a missing input CSV, HTML file, or report configuration, correct the
+input path. The grid and comparison commands create `output/` as needed.
+The email workflow creates `cache/` before writing report snapshots.
 
 ## Full-section notices repeat
 
 Symptom: The first report for a new term appears to notify about every already
 full section.
 
-Cause: `cache/full_course_memory.yaml` has no memory for that term.
+Cause: The full-section memory may be missing for that term.
+Configured reports use `cache/reports/<name>/full_course_memory.yaml`.
+Legacy reports use `cache/full_course_memory.yaml`.
 
 Fix: The first normal run seeds full-section memory silently, so it does not
 send that initial flood. Later runs suppress a section that refills at the same
-capacity. To deliberately reset memory, remove the YAML file or only the term
-key; see [YAML_FILE_FORMAT.md](YAML_FILE_FORMAT.md).
+capacity. Check the report name and term, then follow the repair procedure in
+[YAML_FILE_FORMAT.md](YAML_FILE_FORMAT.md).
 
 ## pytest failures
 

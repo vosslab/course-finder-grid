@@ -9,7 +9,8 @@ The repo generates color-coded weekly schedule grids as Excel workbooks from two
 source types: live Banner Course Finder HTML pages and draft-schedule CSV exports.
 A semester comparison workbook aligns Course Finder sections across three years.
 A separate email path detects enrollment changes between runs and sends reports via
-Mail.app.
+Mail.app. It supports both a legacy single report and named reports from a local YAML
+configuration.
 
 The `course_scheduling/` directory is a pure-code Python package. All runtime
 state (cache snapshots, logs, generated workbooks) lives at the repo root in
@@ -35,6 +36,10 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
   course-filter flags.
 - [course_scheduling/comparison_cli.py](../course_scheduling/comparison_cli.py): validates
   comparison arguments, loads Course Finder raw rows for three terms, and runs the workbook writer.
+- [course_scheduling/report_cli.py](../course_scheduling/report_cli.py): validates report modes,
+  snapshots configured YAML for a loop, and starts one-shot report children.
+- [course_scheduling/report_config.py](../course_scheduling/report_config.py): safely loads and
+  validates named-report terms, subjects, recipients, optional CRNs, and weekly schedules.
 - [course_scheduling/course_filter.py](../course_scheduling/course_filter.py): `FilterSpec` dataclass
   (subjects, campus, levels, number series, lab_only) and `evaluate_class_inclusion` predicate.
 
@@ -108,7 +113,8 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
 - [course_scheduling/csv_diff.py](../course_scheduling/csv_diff.py): CSV row loading and row-level
   comparison helpers.
 - [course_scheduling/csv_cache.py](../course_scheduling/csv_cache.py): on-disk cache under `cache/`;
-  per-subject CSV snapshots and the durable full-section memory file.
+  per-subject CSV snapshots and durable full-section memory, isolated under `cache/reports/<name>/`
+  for named reports.
 - [course_scheduling/full_course_memory.py](../course_scheduling/full_course_memory.py): YAML-backed
   per-term memory of which CRNs have been reported full; prevents duplicate "now full" emails when
   capacity stays the same.
@@ -117,7 +123,9 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
 - [course_scheduling/email_report.py](../course_scheduling/email_report.py): composes subject line and
   body for the change report; no transport logic.
 - [course_scheduling/email_sender.py](../course_scheduling/email_sender.py): writes a private,
-  bounded request and launches `CourseFinderMailer.app`; sends only to the fixed report recipients.
+  bounded request and launches `CourseFinderMailer.app`; accepts only the checked-in recipient
+  allowlist. [course_scheduling/report_config.py](../course_scheduling/report_config.py) checks
+  configured recipients against that allowlist before a report runs.
 - The root-level
   [course_finder_mailer/course_finder_mailer.swift](../course_finder_mailer/course_finder_mailer.swift)
   is the native Automation identity. It validates the request, explicitly asks
@@ -130,8 +138,8 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
   unavailable subjects from the workbook and preserves their prior cache and full-section memory;
   an outage without a course change remains log-only.
 - [course_scheduling/report_scheduler.py](../course_scheduling/report_scheduler.py): sleep-loop
-  scheduler; computes next run slot (Mon-Thu 8:03am, Fri 8:03am + 6:07pm), sleeps, then invokes
-  a caller-supplied callback.
+  scheduler; computes the next configured weekly slot, sleeps, then invokes a caller-supplied
+  callback. The legacy command uses Mon-Thu 8:03am and Fri 8:03am plus 6:07pm.
 
 ### Native Mail capability
 
@@ -166,6 +174,8 @@ state (cache snapshots, logs, generated workbooks) lives at the repo root in
   (e.g. `202710` -> `Fall_2026`).
 - [course_scheduling/output_naming.py](../course_scheduling/output_naming.py): builds descriptive xlsx
   filenames from active filter selections.
+- [course_scheduling/course_title.py](../course_scheduling/course_title.py): converts Banner title
+  casing into reader-facing course titles.
 
 ## Data flow
 
@@ -272,6 +282,13 @@ run_email_tmux.sh
   covering full-section change detection and user-visible summaries with inline rows.
 - [tests/test_email_report.py](../tests/test_email_report.py): user-visible partial-report wording.
 - [tests/test_full_course_memory.py](../tests/test_full_course_memory.py): full-section memory logic.
+- [tests/test_report_config.py](../tests/test_report_config.py): named-report YAML validation,
+  including approved-recipient and weekly-slot boundaries.
+- [tests/test_configured_report_loop.py](../tests/test_configured_report_loop.py): configuration
+  snapshotting and configured scheduler dispatch.
+- [tests/test_report_pipeline.py](../tests/test_report_pipeline.py): report pipeline state and
+  send-order behavior.
+- [tests/test_section_filter.py](../tests/test_section_filter.py): configured CRN selection.
 - `tests/e2e/` holds non-browser E2E scripts run directly (not via pytest):
   - [tests/e2e/e2e_build_grids.py](../tests/e2e/e2e_build_grids.py): full HTML -> xlsx pipeline smoke.
 - Repo-wide gates: `test_pyflakes_code_lint.py`, `test_function_typing.py`,
@@ -289,6 +306,9 @@ run_email_tmux.sh
   `course_scheduling/schedule_colors.py`.
 - **New analysis table**: add a writer module alongside
   `course_scheduling/schedule_analysis_tables.py` and call it from `workbook_builder`.
+- **Named scheduled report**: add a report entry to the local
+  `config/email_reports.yaml` following [YAML_FILE_FORMAT.md](YAML_FILE_FORMAT.md); choose only
+  recipients in `email_sender.ALLOWED_RECIPIENTS`.
 - **Non-Banner HTML source**: implement a new parser alongside `banner_parser.py` that produces the
   same course-dict schema; plug into `workbook_builder`.
 - **Non-Mail.app transport**: replace `email_sender.py` with a SMTP or API module; the pipeline
@@ -296,8 +316,5 @@ run_email_tmux.sh
 
 ## Known gaps
 
-- `course_scheduling/course_label.py` and `course_scheduling/schedule_time.py` were not fully
-  read; their public API can be confirmed by reading each file.
-- Email recipients are hardcoded in `email_sender.py`; no config file or argparse flag exposes them.
 - Confirm the app build, code-signing verification, and TCC consent flow on a supported macOS host with
   `Mail.app`; these OS-managed interactions are not exercised by the fast pytest suite.

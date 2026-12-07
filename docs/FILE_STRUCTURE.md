@@ -33,11 +33,13 @@ course-finder-grid/
 +- tests/                     # pytest suite + E2E scripts
 +- docs/                      # all project documentation
 +- devel/                     # developer tools (version bumps, changelog helpers)
-+- data/                      # conventional location for user-supplied input CSV (not in repo)
++- data/                      # user-created location for draft-schedule CSV input (not in repo)
 +- cache/                     # runtime: per-subject CSV snapshots (gitignored)
 +- logs/                      # runtime: email-report log (gitignored)
 +- output/                    # runtime: generated xlsx workbooks (gitignored)
 +- classic/                   # local reference workbooks for manual comparison (gitignored)
++- config/                    # local named email-report configuration (YAML file is gitignored)
++- error_500.html             # failed Course Finder response retained locally (gitignored)
 ```
 
 ## Key subtrees
@@ -59,6 +61,7 @@ course_scheduling/
 +- csv_courses.py               # draft-schedule CSV -> grid rows
 +- course_filter.py             # FilterSpec dataclass + evaluate_class_inclusion
 +- course_label.py              # label normalization, course-number extraction
++- course_title.py              # Banner title capitalization for reader-facing output
 +- lab_filter.py                # lab-section heuristic
 +- grid_model.py                # pure in-memory 15-minute time-slot grid
 +- xlsx_writer.py               # openpyxl grid renderer
@@ -70,6 +73,7 @@ course_scheduling/
 +- schedule_analysis_tables.py  # policy-audit table writers (common-hour, time-blocks)
 +- cs_cli.py                    # CSV grid command and shared filter arguments
 +- report_cli.py                # email report command and scheduler dispatch
++- report_config.py             # safe YAML validation for named scheduled reports
 +- comparison_cli.py            # comparison arguments and Course Finder loading
 +- semester_comparison.py       # section availability and meeting changes across terms
 +- comparison_writer.py         # sortable List workbook with collapsed details
@@ -120,6 +124,11 @@ tests/
 +- test_change_summary_titles.py    # user-visible course-title rendering
 +- test_course_title.py             # Banner title capitalization behavior
 +- test_report_logging.py           # traceback persistence + log rotation tests
++- test_report_config.py            # named-report YAML validation
++- test_configured_report_loop.py   # configured scheduler snapshot and dispatch
++- test_report_pipeline.py          # report state and send-order behavior
++- test_section_filter.py           # configured CRN filtering
++- test_workbook_builder.py         # workbook coordinator and output behavior
 +- test_pyflakes_code_lint.py       # repo-wide pyflakes gate
 +- test_function_typing.py          # type-annotation enforcement
 +- test_shebangs.py                 # shebang + executable bit consistency
@@ -134,6 +143,9 @@ tests/
 +- test_bandit_security.py          # bandit security linter gate
 +- test_pytest_hygiene.py           # test file self-hygiene check
 +- test_readme_first_paragraph.py   # README first-paragraph format check
++- test_checkout_disk_budget.py     # checkout storage budget gate
++- test_root_script_budget.py       # root script size budget gate
++- test_source_file_line_limit.py   # authored source-file line budget gate
 +- check_ascii_compliance.py        # single-file ASCII check helper
 +- fix_ascii_compliance.py          # single-file ASCII fix helper
 +- fix_whitespace.py                # single-file whitespace fix helper
@@ -150,6 +162,10 @@ All project documentation. Files follow SCREAMING_SNAKE_CASE naming.
 docs/
 +- CHANGELOG.md               # chronological record of changes
 +- CODE_ARCHITECTURE.md       # system design, components, data flow
++- CODEX_SPARK_SUBAGENTS.md   # Codex Spark subagent workflow reference
++- COLOR_CONTRAST_ACCESSIBILITY.md # contrast checks and repair rules
++- COLOR_PALETTE.md           # approved repository color palette
++- DESIGN_DECISIONS.md        # settled repository and code decisions
 +- DEVELOPMENT.md             # contributor workflows and verification lanes
 +- FILE_FORMATS.md            # CSV, workbook, cache, log, and mail IPC formats
 +- FILE_STRUCTURE.md          # this file: directory map
@@ -166,8 +182,10 @@ docs/
 +- PYTHON_STYLE.md            # Python coding conventions
 +- REPO_STYLE.md              # repo-wide organization conventions
 +- PYTEST_STYLE.md            # pytest test-writing rules
++- PYTEST_AUTHORING_GUIDE.md  # detailed pytest authoring guidance
 +- MARKDOWN_STYLE.md          # Markdown writing rules
 +- E2E_TESTS.md               # E2E test conventions
++- HUMAN_GUIDANCE.md          # preserved human workflow guidance
 +- CLAUDE_HOOK_USAGE_GUIDE.md # Claude Code hook behavior reference
 +- screenshots/               # documentation images
 +- active_plans/              # working planning artifacts (in-flight)
@@ -180,25 +198,32 @@ Developer tools not shipped with the package.
 ```text
 devel/
 +- changelog_lib.py       # shared parser/serializer for changelog tools
++- changelog_parse.py     # parse changelog records for developer tools
 +- rotate_changelog.py    # rotate docs/CHANGELOG.md when it reaches ~1000 lines
 +- query_changelog.py     # search changelog by date, category, or keyword
 +- commit_changelog.py    # draft commit message from new changelog bullets
 +- bump_version.py        # bump VERSION and pyproject.toml together
 +- dist_clean.sh          # clean build/dist artifacts
 +- flatten_broken_md_links.py  # repair broken Markdown links
++- graphify_context_lib.py # shared Graphify context helpers
++- graphify_docs_lib.py    # shared Graphify documentation helpers
++- graphify_map_repo.py    # create a repository Graphify map
++- graphify_prune_tests.py # identify Graphify-prunable test structure
++- make_release.py         # prepare release materials
++- markdown_section_sizes.py # report Markdown section sizes
 +- DEVEL_README.md        # developer tool reference
 ```
 
 ### data/
 
-Conventional location for user-supplied input CSVs. No sample CSV ships with
-the repository; create `data/` and add your own draft-schedule export (for
-example `data/spring_2026_sample_courses.csv`). Generated outputs do not live
-here.
+`data/` is not currently checked in. Create it for a user-supplied draft-schedule
+CSV (for example `data/spring_2026_courses.csv`). Generated outputs do not live
+there.
 
 ## Generated artifacts
 
-All generated artifacts are gitignored and live outside `course_scheduling/`.
+Generated artifacts and local mail configuration are gitignored and live outside
+`course_scheduling/`.
 
 | Location | Contents |
 | --- | --- |
@@ -209,6 +234,8 @@ All generated artifacts are gitignored and live outside `course_scheduling/`.
 | `logs/` | Rotating `email_schedule_report.log` plus up to three numbered backups |
 | `output/` | Merged term workbooks, semester comparison workbooks, per-tab grids, and audit tables |
 | `classic/` | Local reference workbooks for manual comparison (not committed) |
+| `error_500.html` | Last Course Finder HTTP 500 response retained for local diagnosis |
+| `config/email_reports.yaml` | Local named-report definitions; user input, not generated, and not committed |
 
 ## Documentation map
 
@@ -231,6 +258,7 @@ All other docs live under `docs/`. Key files for contributors:
 | Work type | Location |
 | --- | --- |
 | New library module | `course_scheduling/<module>.py` |
+| Named email report | local `config/email_reports.yaml` following `docs/YAML_FILE_FORMAT.md` |
 | New root entry point (standalone CLI) | `<name>.py` at repo root with shebang |
 | New secondary tool | `tools/<name>.py` with shebang |
 | Native Mail helper source | `course_finder_mailer/` with matching root build-script updates |

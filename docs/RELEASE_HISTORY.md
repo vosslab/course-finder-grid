@@ -2,6 +2,33 @@
 
 Organized log of released versions and their release dates.
 
+## Unreleased
+
+### Highlights
+
+- Version 26.12 is in development and has not been packaged or tagged.
+- Added a semester-comparison command that produces an Excel list aligned by
+  full section label. It reports missing and returning offerings and complete
+  meeting changes across matching terms.
+- Added YAML-configured email reports with independent schedules, recipients,
+  terms, optional Banner CRN lists, baselines, and labeled workbook attachments.
+- Added separate health-sciences and biology-plus-health-sciences workbooks for
+  Spring and Fall 2027, routed to their assigned recipients.
+
+### Notable fixes
+
+- The comparison launcher now selects the previous two matching semesters and
+  accepts comma-separated subjects with `-s`.
+- Banner labels with letter-suffixed course numbers and alphabetic section
+  codes, such as `ALH 342A-NMH`, remain intact in timed grid sections.
+- Workbooks omit empty tabs; a zero-match workbook contains one `No courses`
+  tab.
+
+### Validation
+
+- Verified report routing, subject lists in all four workbooks, and the Mail
+  helper startup test. Verified the YAML cutover on the mailer host.
+
 ## v26.09 - Unreleased
 
 ### Highlights

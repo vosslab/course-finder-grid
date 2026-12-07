@@ -28,14 +28,14 @@ with course data. For custom campus, level, or course-number filtering, use
 
 ### Semester schedule comparison
 
-Compare Fall 2027 with Fall 2025 and Fall 2026 in one Excel list:
+Compare a regular term with the same semester in each of the previous two years. For example,
+compare Fall 2027 with Fall 2025 and Fall 2026 in one Excel list:
 
 ```bash
 source source_me.sh && python3 launchers/build_semester_comparison.py -t 202810
 ```
 
-The default subjects are `BIOL`, `PHYS`, `CHEM`, and `BCHM`. The command compares the same
-semester in the previous two years and writes
+The default subjects are `BIOL`, `PHYS`, `CHEM`, and `BCHM`. The command writes
 `output/Fall_2027_schedule_comparison-YYYY_MM_DD.xlsx`, using the run date.
 Use `-s` to select a comma-separated list of subjects. Add `-o` for a custom output path.
 

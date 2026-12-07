@@ -23,6 +23,10 @@
 
 ### Fixes and Maintenance
 
+- Refreshed the README, installation, usage, architecture, file map, formats, development,
+  troubleshooting, and related-projects docs. Updated the unreleased 26.12 news and release
+  notes. Replaced the old grid PNG with a current WebP and added an illustrative comparison
+  workbook preview, both rendered through LibreOffice.
 - Routed semester comparison through its launcher, fixed the history to the previous two
   matching semesters, and added comma-separated subject selection with `-s`. Updated the
   workflow and workbook references and made the workbook tests check logical columns.
